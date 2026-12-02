@@ -1,0 +1,42 @@
+import {DatabaseSync} from 'node:sqlite';
+import {randomUUID,randomInt} from 'node:crypto';
+import {fresh,move,type Game} from '../src/game.ts';
+export type Player={id:string;name:string;game:Game};
+export type Room={seed:number;target:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
+type Input={action?:string;name?:string;target?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
+export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
+ db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS rooms_created ON rooms(created)');
+ const clean=db.prepare('DELETE FROM rooms WHERE created < ?');
+ function view(room:Room,id:string){return {...room,serverTime:now(),players:room.players.map(p=>({...p,id:p.id===id?id:'opponent'})),winner:room.winner===id?'you':room.winner?'opponent':null};}
+ function read(code:unknown){if(typeof code!=='string'||!/^[A-F0-9]{8}$/i.test(code))throw new ApiError('Проверьте код комнаты');const row=db.prepare('SELECT data,created FROM rooms WHERE code=?').get(code.toUpperCase()) as {data:string;created:number}|undefined;if(!row)throw new ApiError('Комната не найдена',404);if(now()-row.created>86400000)throw new ApiError('Срок комнаты истёк. Создайте новую.',410);return JSON.parse(row.data) as Room;}
+ function playerName(name:unknown){return typeof name==='string'?name.trim().slice(0,20)||'Игрок':'Игрок';}
+ return function handle(method:string,id:string,input:Input){
+  try{
+   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))throw new ApiError('Недействительный игрок',401);
+   if(method==='GET'){const room=read(input.code);if(!room.players.some(p=>p.id===id))throw new ApiError('Войдите в комнату',403);return {status:200,body:view(room,id)};}
+   if(method!=='POST')throw new ApiError('Метод не поддерживается',405);
+   if(input.action==='create'){
+    clean.run(now()-86400000);
+    let code:string;do{code=randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}while(db.prepare('SELECT 1 FROM rooms WHERE code=?').get(code));
+    const seed=randomInt(0,0x100000000),room:Room={seed,target:[1000,3000,5000].includes(input.target??0)?input.target!:1000,players:[{id,name:playerName(input.name),game:fresh(seed)}],start:null,end:null,winner:null,finished:false};
+    db.prepare('INSERT INTO rooms (code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());return {status:200,body:{code,...view(room,id)}};
+   }
+   const room=read(input.code),player=room.players.find(p=>p.id===id);
+   if(input.action==='join'){
+    if(!player){if(room.players.length===2)throw new ApiError('В комнате уже два игрока',409);room.players.push({id,name:playerName(input.name),game:fresh(room.seed)});room.start=now()+5000;}
+   }else if(input.action==='move'){
+    if(!player)throw new ApiError('Вы не участник',403);
+    if(room.finished||room.start===null||now()<room.start)throw new ApiError('Матч ещё не начался или уже завершён',409);
+    const {slot,x,y,score}=input;
+    if(![slot,x,y,score].every(Number.isInteger)||slot!<0||slot!>2||x!<0||x!>7||y!<0||y!>7||score!==player.game.score)throw new ApiError('Обновляем состояние игры',409);
+    player.game=move(player.game,room.seed,slot!,x!,y!);
+    if(player.game.score>=room.target){room.winner=id;room.finished=true;}
+    else if(room.players.every(p=>p.game.over)){room.finished=true;const [a,b]=room.players;room.winner=a.game.score===b.game.score?null:a.game.score>b.game.score?a.id:b.id;}
+    if(room.finished)room.end=now();
+   }else throw new ApiError('Неизвестное действие');
+   // Synchronous read/validate/write on one Node process makes each move atomic.
+   db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),input.code!.toUpperCase());return {status:200,body:view(room,id)};
+  }catch(e){if(e instanceof ApiError)return {status:e.status,body:{error:e.message}};if(e instanceof Error&&e.message==='Фигура не помещается')return {status:400,body:{error:e.message}};console.error(e);return {status:500,body:{error:'Ошибка сервера. Попробуйте ещё раз.'}};}
+ }
+}

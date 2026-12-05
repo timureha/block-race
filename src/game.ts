@@ -1,19 +1,60 @@
 export const SHAPES = [[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[0,2],[1,2]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]];
-export type Game = { board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean };
+export type Game = { board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean };
 export function deal(seed:number, turn:number) { return [0,1,2].map(i=>{let x=(seed+turn*997+i*7919)|0;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)%SHAPES.length;}); }
-export function fresh(seed:number):Game {return {board:Array(64).fill(0),pieces:deal(seed,0),score:0,turn:0,over:false};}
+export function randomSeed(){return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];}
+export function fresh(seed:number,adaptive=false,sequence?:number[][]):Game {return {board:Array(64).fill(0),pieces:sequence?.[0]?.slice()??deal(seed,0),score:0,turn:0,over:false,adaptive};}
 export function fits(board:number[], shape:number, x:number,y:number) {return SHAPES[shape].every(([dx,dy])=>x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8&&!board[(y+dy)*8+x+dx]);}
-export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:number) {
+export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:number,sequence?:number[][],previewOnly=false) {
  const shape=game.pieces[slot]; if(game.over||shape==null||!fits(game.board,shape,x,y))throw Error('Фигура не помещается');
  const board=[...game.board];SHAPES[shape].forEach(([dx,dy])=>board[(y+dy)*8+x+dx]=shape%5+1);
  const rows=[],cols=[];for(let n=0;n<8;n++){if(board.slice(n*8,n*8+8).every(Boolean))rows.push(n);if(Array.from({length:8},(_,r)=>board[r*8+n]).every(Boolean))cols.push(n);}
  const beforeClear=[...board],cleared:number[]=[];
  const placed=SHAPES[shape].map(([dx,dy])=>(y+dy)*8+x+dx);
  for(let i=0;i<64;i++)if(rows.includes(Math.floor(i/8))||cols.includes(i%8)){cleared.push(i);board[i]=0;}
- let pieces=[...game.pieces];pieces[slot]=null;let turn=game.turn;if(pieces.every(p=>p===null))pieces=deal(seed,++turn);
+ let pieces=[...game.pieces];pieces[slot]=null;let turn=game.turn;if(!previewOnly&&pieces.every(p=>p===null)){++turn;pieces=sequence?.[turn]?.slice()??(game.adaptive?assistedDeal(board,seed,turn).pieces:deal(seed,turn));}
  const over=!pieces.some(p=>p!==null&&board.some((_,i)=>fits(board,p,i%8,Math.floor(i/8))));
  const gained=SHAPES[shape].length*10+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0);
- return {game:{board,pieces,turn,over,score:game.score+gained},beforeClear,cleared,rows,cols,placed,gained};
+ return {game:{...game,board,pieces,turn,over,score:game.score+gained},beforeClear,cleared,rows,cols,placed,gained};
 }
 export type Placement = ReturnType<typeof resolvePlacement>;
-export function move(game:Game,seed:number,slot:number,x:number,y:number):Game {return resolvePlacement(game,seed,slot,x,y).game;}
+export function move(game:Game,seed:number,slot:number,x:number,y:number,sequence?:number[][]):Game {return resolvePlacement(game,seed,slot,x,y,sequence).game;}
+
+// Seeded randomness makes the same generation reproducible on client and server.
+function random(seed:number,turn:number){let state=(seed^Math.imul(turn+1,0x9e3779b9))>>>0;return ()=>{state=(state+0x6d2b79f5)|0;let n=Math.imul(state^(state>>>15),1|state);n^=n+Math.imul(n^(n>>>7),61|n);return ((n^(n>>>14))>>>0)/4294967296;};}
+function simulate(board:number[],shape:number,x:number,y:number){
+ const next=board.slice();for(const [dx,dy] of SHAPES[shape])next[(y+dy)*8+x+dx]=1;
+ const rows:number[]=[],cols:number[]=[];
+ for(let k=0;k<8;k++){if(next.slice(k*8,k*8+8).every(Boolean))rows.push(k);if(Array.from({length:8},(_,r)=>next[r*8+k]).every(Boolean))cols.push(k);}
+ for(let i=0;i<64;i++)if(rows.includes(Math.floor(i/8))||cols.includes(i%8))next[i]=0;
+ let potential=0;for(let k=0;k<8;k++){let row=0,col=0;for(let j=0;j<8;j++){row+=Number(!!next[k*8+j]);col+=Number(!!next[j*8+k])}potential+=row*row+col*col;}
+ return {board:next,lines:rows.length+cols.length,potential};
+}
+// Plan a legal three-piece route, preferring immediate clears while retaining variety.
+// This is assistance, not a guarantee for arbitrary placements by the player.
+export function assistedDeal(board:number[],seed:number,turn:number){
+ const rng=random(seed,turn),pieces:number[]=[],path:{shape:number;x:number;y:number}[]=[];let virtual=board.slice();
+ for(let slot=0;slot<3;slot++){
+  const candidates:{shape:number;x:number;y:number;board:number[];lines:number;value:number}[]=[];
+  for(let shape=0;shape<SHAPES.length;shape++){
+   let best:typeof candidates[number]|undefined;
+   for(let i=0;i<64;i++){const x=i%8,y=Math.floor(i/8);if(!fits(virtual,shape,x,y))continue;const result=simulate(virtual,shape,x,y);const value=result.lines*1000+result.potential+rng()*18;
+    if(!best||value>best.value)best={shape,x,y,board:result.board,lines:result.lines,value};
+   }if(best)candidates.push(best);
+  }
+  if(!candidates.length){pieces.push(...deal(seed,turn).slice(slot));break;}
+  // In 80% of opportunities, offer a piece that can immediately clear a line.
+  const clears=candidates.filter(c=>c.lines>0);const pool=clears.length&&rng()<.8?clears:candidates;
+  // Repeats remain possible, but are less likely within a tray.
+  const weights=pool.map(c=>(pieces.includes(c.shape)?.35:1)*(c.shape===0?.45:1));
+  let pick=rng()*weights.reduce((a,b)=>a+b,0),chosen=pool[pool.length-1];
+  for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<0){chosen=pool[i];break;}}
+  pieces.push(chosen.shape);path.push({shape:chosen.shape,x:chosen.x,y:chosen.y});virtual=chosen.board;
+ }
+ return {pieces,board:virtual,path};
+}
+export function buildSequence(seed:number,target:number){
+ // Every placement scores at least 10. This covers all trays before the goal.
+ const count=Math.ceil(target/30)+1,sequence:number[][]=[];let board=Array(64).fill(0);
+ for(let turn=0;turn<count;turn++){const next=assistedDeal(board,seed,turn);sequence.push(next.pieces);board=next.board;}
+ return sequence;
+}

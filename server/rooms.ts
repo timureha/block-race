@@ -1,8 +1,8 @@
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID,randomInt} from 'node:crypto';
-import {fresh,move,type Game} from '../src/game.ts';
+import {fresh,move,buildSequence,type Game} from '../src/game.ts';
 export type Player={id:string;name:string;game:Game};
-export type Room={seed:number;target:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
+export type Room={seed:number;sequence?:number[][];target:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
 type Input={action?:string;name?:string;target?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
@@ -19,18 +19,18 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
    if(input.action==='create'){
     clean.run(now()-86400000);
     let code:string;do{code=randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}while(db.prepare('SELECT 1 FROM rooms WHERE code=?').get(code));
-    const seed=randomInt(0,0x100000000),room:Room={seed,target:[1000,3000,5000].includes(input.target??0)?input.target!:1000,players:[{id,name:playerName(input.name),game:fresh(seed)}],start:null,end:null,winner:null,finished:false};
+    const seed=randomInt(0,0x100000000),target=[1000,3000,5000].includes(input.target??0)?input.target!:1000,sequence=buildSequence(seed,target),room:Room={seed,target,sequence,players:[{id,name:playerName(input.name),game:fresh(seed,false,sequence)}],start:null,end:null,winner:null,finished:false};
     db.prepare('INSERT INTO rooms (code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());return {status:200,body:{code,...view(room,id)}};
    }
    const room=read(input.code),player=room.players.find(p=>p.id===id);
    if(input.action==='join'){
-    if(!player){if(room.players.length===2)throw new ApiError('В комнате уже два игрока',409);room.players.push({id,name:playerName(input.name),game:fresh(room.seed)});room.start=now()+5000;}
+    if(!player){if(room.players.length===2)throw new ApiError('В комнате уже два игрока',409);room.players.push({id,name:playerName(input.name),game:fresh(room.seed,false,room.sequence)});room.start=now()+5000;}
    }else if(input.action==='move'){
     if(!player)throw new ApiError('Вы не участник',403);
     if(room.finished||room.start===null||now()<room.start)throw new ApiError('Матч ещё не начался или уже завершён',409);
     const {slot,x,y,score}=input;
     if(![slot,x,y,score].every(Number.isInteger)||slot!<0||slot!>2||x!<0||x!>7||y!<0||y!>7||score!==player.game.score)throw new ApiError('Обновляем состояние игры',409);
-    player.game=move(player.game,room.seed,slot!,x!,y!);
+    player.game=move(player.game,room.seed,slot!,x!,y!,room.sequence);
     if(player.game.score>=room.target){room.winner=id;room.finished=true;}
     else if(room.players.every(p=>p.game.over)){room.finished=true;const [a,b]=room.players;room.winner=a.game.score===b.game.score?null:a.game.score>b.game.score?a.id:b.id;}
     if(room.finished)room.end=now();

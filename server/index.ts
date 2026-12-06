@@ -6,11 +6,13 @@ import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
 import {createRoomService} from './rooms.ts';
+import {createLobbyService} from './lobby.ts';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dataDir=resolve(process.env.DATA_DIR||resolve(root,'data'));
 await mkdir(dataDir,{recursive:true});
 const db=new DatabaseSync(resolve(dataDir,'rooms.sqlite'));
 const roomApi=createRoomService(db);
+const lobbyApi=createLobbyService(roomApi);
 const dev=process.argv.includes('--dev');
 const vite=dev?await (await import('vite')).createServer({root,server:{middlewareMode:true},appType:'spa'}):null;
 const webRoot=resolve(root,'dist');
@@ -19,7 +21,7 @@ const mime:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url||'/','http://localhost');
-  if(url.pathname==='/api/room'){
+  if(url.pathname==='/api/room'||url.pathname==='/api/lobby'){
    res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
    let input:Record<string,unknown>={code:url.searchParams.get('code')};
    if(req.method==='POST'){
@@ -28,7 +30,7 @@ const server=createServer(async(req,res)=>{
     for await(const chunk of req){size+=chunk.length;if(size>4096){res.writeHead(413).end(JSON.stringify({error:'Слишком большой запрос'}));return;}chunks.push(chunk)}
     try{input=JSON.parse(Buffer.concat(chunks).toString());if(!input||typeof input!=='object'||Array.isArray(input))throw Error()}catch{res.writeHead(400).end(JSON.stringify({error:'Неверный JSON'}));return;}
    }
-   const result=roomApi(req.method||'GET',req.headers.authorization?.replace(/^Bearer /,'')||'',input);
+   const result=(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',req.headers.authorization?.replace(/^Bearer /,'')||'',input);
    res.writeHead(result.status).end(JSON.stringify(result.body));return;
   }
   if(url.pathname==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));return;}

@@ -17,7 +17,7 @@ const dev=process.argv.includes('--dev');
 const vite=dev?await (await import('vite')).createServer({root,server:{middlewareMode:true},appType:'spa'}):null;
 const webRoot=resolve(root,'dist');
 if(!dev){try{await stat(resolve(webRoot,'index.html'))}catch{console.error('Сначала выполните npm run build');process.exit(1)}}
-const mime:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon'};
+const mime:Record<string,string>={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.ico':'image/x-icon','.mp3':'audio/mpeg'};
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url||'/','http://localhost');

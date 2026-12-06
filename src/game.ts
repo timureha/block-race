@@ -1,5 +1,7 @@
 export const SHAPES = [[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[0,2],[1,2]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]];
 export type Game = { board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean };
+export type TrainingMode='endless'|'score'|'time';
+export function soloFinished(game:Game,mode:TrainingMode,target:number,timeExpired=false){return game.over||(mode==='time'?timeExpired:mode==='score'&&game.score>=target);}
 export function deal(seed:number, turn:number) { return [0,1,2].map(i=>{let x=(seed+turn*997+i*7919)|0;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)%SHAPES.length;}); }
 export function randomSeed(){return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];}
 export function fresh(seed:number,adaptive=false,sequence?:number[][]):Game {return {board:Array(64).fill(0),pieces:sequence?.[0]?.slice()??deal(seed,0),score:0,turn:0,over:false,adaptive};}

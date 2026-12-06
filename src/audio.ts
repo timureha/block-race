@@ -1,4 +1,4 @@
-export type SoundName='clear'|'win'|'lose';
+export type SoundName='place'|'clear'|'win'|'lose';
 
 /** Buffers load once; playback never delays a move or a server request. */
 export class GameAudio {
@@ -18,7 +18,7 @@ export class GameAudio {
   const AudioConstructor=globalThis.AudioContext||(globalThis as typeof globalThis & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
   if(!AudioConstructor)throw Error('Этот браузер не поддерживает звук игры');
   this.context=new AudioConstructor();
-  for(const name of ['clear','win','lose'] as const){
+  for(const name of ['place','clear','win','lose'] as const){
    const loading=fetch('/sounds/'+name+'.mp3',{signal:AbortSignal.any([this.abort.signal,AbortSignal.timeout(8000)])})
     .then(r=>{if(!r.ok)throw Error(r.status===404?'Не найден звук '+name+'.mp3. Загрузи файл в public/sounds и выполни деплой.':'Не удалось загрузить '+name+'.mp3 (HTTP '+r.status+').');return r.arrayBuffer()})
     .then(data=>this.context.decodeAudioData(data))
@@ -29,24 +29,23 @@ export class GameAudio {
  }
  setEnabled(enabled:boolean){this.enabled=enabled;if(!enabled)this.stop();}
  unlock(){if(this.enabled&&!this.disposed&&this.context.state!=='running'&&this.context.state!=='closed')void this.context.resume().catch(()=>{});}
- play(name:SoundName){void this.start(name,false);}
- preview(name:SoundName){void this.start(name,true);}
- private warn(message:string,force=false){if(!this.disposed&&(force||message!==this.reported)){this.reported=message;this.notify(message)}}
- private async start(name:SoundName,preview:boolean){
+ play(name:SoundName){void this.start(name);}
+ private warn(message:string){if(!this.disposed&&message!==this.reported){this.reported=message;this.notify(message)}}
+ private async start(name:SoundName){
   if(!this.enabled||this.disposed)return;
   const request=++this.request,started=Date.now();
   // Resume synchronously from the click/touch handler, before awaiting downloads.
   const resume=this.context.state!=='running'?this.context.resume():Promise.resolve();
-  try{await Promise.all([resume,this.loads.get(name)]);}catch{if(request===this.request)this.warn('Браузер заблокировал звук. Нажми «Проверить звуки» в профиле.',preview);return;}
+  try{await Promise.all([resume,this.loads.get(name)]);}catch{if(request===this.request)this.warn('Браузер заблокировал звук. Выключи и снова включи динамик.');return;}
   if(this.disposed||!this.enabled||request!==this.request)return;
-  const error=this.errors.get(name);if(error){this.warn(error,preview);return;}
-  if(this.context.state!=='running'){this.warn('Звук приостановлен браузером. Нажми кнопку проверки ещё раз.',preview);return;}
+  const error=this.errors.get(name);if(error){this.warn(error);return;}
+  if(this.context.state!=='running'){this.warn('Звук приостановлен браузером. Коснись экрана или включи динамик ещё раз.');return;}
   // A delayed download must not replay an old game event.
-  if(!preview&&Date.now()-started>1500)return;
+  if(Date.now()-started>1500)return;
   const buffer=this.buffers.get(name);if(!buffer)return;
   this.stopSources();
   const source=this.context.createBufferSource(),gain=this.context.createGain();
-  source.buffer=buffer;gain.gain.value=name==='clear'?.8:1;
+  source.buffer=buffer;gain.gain.value=name==='place'?.65:name==='clear'?.8:1;
   source.connect(gain);gain.connect(this.context.destination);this.sources.add(source);
   source.onended=()=>{this.sources.delete(source);source.disconnect();gain.disconnect()};
   source.start();

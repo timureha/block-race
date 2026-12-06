@@ -1,6 +1,7 @@
 export const SHAPES = [[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[0,2],[1,2]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]];
 export type Game = { board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean };
 export type TrainingMode='endless'|'score'|'time';
+export const CLEAR_BONUS=50,ALL_CLEAR_BONUS=500;
 export function soloFinished(game:Game,mode:TrainingMode,target:number,timeExpired=false){return game.over||(mode==='time'?timeExpired:mode==='score'&&game.score>=target);}
 export function deal(seed:number, turn:number) { return [0,1,2].map(i=>{let x=(seed+turn*997+i*7919)|0;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)%SHAPES.length;}); }
 export function randomSeed(){return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];}
@@ -15,8 +16,10 @@ export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:nu
  for(let i=0;i<64;i++)if(rows.includes(Math.floor(i/8))||cols.includes(i%8)){cleared.push(i);board[i]=0;}
  let pieces=[...game.pieces];pieces[slot]=null;let turn=game.turn;if(!previewOnly&&pieces.every(p=>p===null)){++turn;pieces=sequence?.[turn]?.slice()??(game.adaptive?assistedDeal(board,seed,turn).pieces:deal(seed,turn));}
  const over=!pieces.some(p=>p!==null&&board.some((_,i)=>fits(board,p,i%8,Math.floor(i/8))));
- const gained=SHAPES[shape].length*10+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0);
- return {game:{...game,board,pieces,turn,over,score:game.score+gained},beforeClear,cleared,rows,cols,placed,gained};
+ const allClear=cleared.length>0&&board.every(cell=>cell===0);
+ const clearBonus=cleared.length?CLEAR_BONUS:0,allClearBonus=allClear?ALL_CLEAR_BONUS:0;
+ const gained=SHAPES[shape].length*10+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus;
+ return {game:{...game,board,pieces,turn,over,score:game.score+gained},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus,allClearBonus};
 }
 export type Placement = ReturnType<typeof resolvePlacement>;
 export function move(game:Game,seed:number,slot:number,x:number,y:number,sequence?:number[][]):Game {return resolvePlacement(game,seed,slot,x,y,sequence).game;}

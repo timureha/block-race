@@ -46,3 +46,18 @@ html,body,#root{height:100%;overscroll-behavior:none}
 @media(max-height:680px){.compact-app .score-line.has-bot{height:71px}.compact-app .bot-mini-board{width:68px;height:68px;padding:3px;gap:1px}.bot-mini-score>b{font-size:21px}}
 .drag-piece{filter:drop-shadow(0 18px 12px #0009) drop-shadow(0 0 5px #d4ff9533);opacity:1}.drag-piece i{outline:1px solid #ffffff25}.animated-score,.bot-mini-score>b,.opponent-strip>b{font-variant-numeric:tabular-nums}
 .compact-app .score-line .training-goal{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding:5px 8px}.training-goal>svg{display:none}.training-record{color:var(--lime);font-size:10px;line-height:13px;font-variant-numeric:tabular-nums}
+/* Keep game text still during touch gestures; codes and editing remain selectable. */
+body{-webkit-user-select:none;user-select:none}
+.room-code,.room-code *,input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+.leader-title{display:flex;align-items:center;gap:10px;padding-right:24px}.leader-title svg{color:var(--lime)}
+.leader-toolbar{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px}.leader-toolbar button:disabled{opacity:.4}
+.leader-scroll{max-height:42vh;max-height:42dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px}
+.leader-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums}
+.leader-table th,.leader-table td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line)}
+.leader-table thead th{position:sticky;top:0;background:#293123;color:var(--muted);font-size:11px;z-index:1}
+.leader-table th:first-child,.leader-table td:first-child{width:38px;text-align:center}
+.leader-table th:last-child,.leader-table td:last-child{width:76px;text-align:right}
+.leader-table tbody th>span{display:block;overflow-wrap:anywhere}.leader-table tbody th>small{display:block;font-weight:400;font-size:10px;color:var(--muted);margin-top:4px}
+.leader-table span small{display:inline-block;margin-left:6px;color:var(--lime);font-size:10px}.leader-table tr:last-child>*{border-bottom:0}
+.leader-self{background:#c5ef6b13}.leader-medal,.leader-self td b{color:var(--lime);font-weight:800}
+.modal .leader-footnote{font-size:11px;line-height:1.6;margin-bottom:0}.modal .leader-own-label{font-size:11px;margin:12px 0 0}.modal .leader-error{color:#edb568;font-size:12px}

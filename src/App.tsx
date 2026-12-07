@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {BOT_LEVELS,botOutcome,type Difficulty,type BotMove} from './bot';
 import {MoveQueue} from './moveQueue';
+import {ScoreAnimation} from './scoreAnimation';
 import {Lobby} from './Lobby';
 import {GameAudio} from './audio';
 import {useDrag} from './useDrag';
@@ -11,12 +12,15 @@ type MatchMode='score'|'time';
 type RatingProfile={rating:number;wins:number;losses:number;draws:number};
 type Room={ranked?:boolean;mode?:MatchMode;duration?:number;bot?:Difficulty;botError?:boolean;seed:number;sequence?:number[][];target:number;players:{id:string;name:string;game:Game;rating?:number;ratingDelta?:number}[];start:number|null;end?:number|null;serverTime?:number;finished:boolean;winner:string|null};
 function AnimatedScore({value}:{value:number}){
- const [shown,setShown]=useState(value),current=useRef(value);
+ const [shown,setShown]=useState(value),counter=useRef(new ScoreAnimation(value));
  useEffect(()=>{
-  if(value<=current.current||window.matchMedia('(prefers-reduced-motion: reduce)').matches){current.current=value;setShown(value);return;}
-  const from=current.current,start=performance.now(),duration=Math.min(650,Math.max(80,(value-from)*16));let frame=0;
-  const tick=(now:number)=>{const progress=Math.min(1,(now-start)/duration);const next=Math.min(value,from+Math.floor((value-from)*progress));current.current=next;setShown(next);if(progress<1)frame=requestAnimationFrame(tick);};
-  frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);
+  const animation=counter.current;
+  animation.setTarget(value,performance.now(),window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  setShown(animation.value);
+  let frame=0,active=true;
+  const tick=(now:number)=>{if(!active)return;setShown(animation.sample(now));if(animation.value!==animation.target)frame=requestAnimationFrame(tick);};
+  if(animation.value!==animation.target)frame=requestAnimationFrame(tick);
+  return()=>{active=false;cancelAnimationFrame(frame);};
  },[value]);
  return <>{shown.toLocaleString('ru')}</>;
 }

@@ -9,7 +9,28 @@ class ApiError extends Error{status:number;constructor(message:string,status=400
 export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS rooms_created ON rooms(created)');
  db.exec('CREATE TABLE IF NOT EXISTS ratings (id TEXT PRIMARY KEY, rating INTEGER NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0)');
- function profile(id:string):Rating{db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id);return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
+ if(!(db.prepare('PRAGMA table_info(ratings)').all() as {name:string}[]).some(c=>c.name==='name')){
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   db.exec("ALTER TABLE ratings ADD COLUMN name TEXT NOT NULL DEFAULT 'Игрок'");
+   const rename=db.prepare('UPDATE ratings SET name=? WHERE id=?');
+   for(const row of db.prepare('SELECT data FROM rooms ORDER BY created,code').all() as {data:string}[]){
+    let room:Room;try{room=JSON.parse(row.data)}catch{continue;}
+    for(const p of room.players??[])rename.run(playerName(p.name),p.id);
+   }
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+ }
+ db.exec('CREATE INDEX IF NOT EXISTS ratings_leaderboard ON ratings(rating DESC)');
+ function profile(id:string,name?:string):Rating{db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id);if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
+ function leaderboard(id:string){
+  const ranked='WITH ranked AS (SELECT id,name,rating,wins,losses,draws,RANK() OVER (ORDER BY rating DESC) AS place FROM ratings WHERE wins+losses+draws>0) ';
+  const fields='place,name,rating,wins,losses,draws,id=? AS self';
+  const players=db.prepare(ranked+'SELECT '+fields+' FROM ranked ORDER BY rating DESC,wins DESC,id LIMIT 100').all(id);
+  const me=db.prepare(ranked+'SELECT '+fields+' FROM ranked WHERE id=?').get(id,id)??null;
+  const {total}=db.prepare('SELECT COUNT(*) AS total FROM ratings WHERE wins+losses+draws>0').get() as {total:number};
+  return {players,me,total};
+ }
  function saveRoom(code:string,room:Room){
   db.exec('BEGIN IMMEDIATE');
   try{
@@ -35,18 +56,19 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
    if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))throw new ApiError('Недействительный игрок',401);
    if(method==='GET'){const room=read(input.code);if(!room.players.some(p=>p.id===id))throw new ApiError('Войдите в комнату',403);return {status:200,body:view(room,id)};}
    if(method!=='POST')throw new ApiError('Метод не поддерживается',405);
-   if(input.action==='profile')return {status:200,body:profile(id)};
+   if(input.action==='profile')return {status:200,body:profile(id,input.name)};
+   if(input.action==='leaderboard')return {status:200,body:leaderboard(id)};
    if(input.action==='inspect'){const room=read(input.code);return {status:200,body:{ranked:!!room.ranked,mode:room.mode??'score',target:room.target,duration:room.duration??60}};}
    if(input.action==='create'){
     clean.run(now()-86400000);
     let code:string;do{code=randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}while(db.prepare('SELECT 1 FROM rooms WHERE code=?').get(code));
     const seed=randomInt(0,0x100000000),target=[1000,3000,5000,10000].includes(input.target??0)?input.target!:1000,mode=input.mode==='time'?'time':'score',duration=[30,60,120].includes(input.duration??0)?input.duration!:60,sequence=buildSequence(seed,mode==='time'?10000:target),room:Room={ranked:input.ranked===true,seed,target,mode,duration,sequence,players:[{id,name:playerName(input.name),game:fresh(seed,false,sequence)}],start:null,end:null,winner:null,finished:false};
-    db.prepare('INSERT INTO rooms (code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());return {status:200,body:{code,...view(room,id)}};
+    profile(id,input.name);db.prepare('INSERT INTO rooms (code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());return {status:200,body:{code,...view(room,id)}};
    }
    const room=read(input.code),player=room.players.find(p=>p.id===id);
    if(input.action==='join'){
     if(room.finished&&!player)throw new ApiError('Матч уже завершён',409);
-    if(!player){if(room.players.length===2)throw new ApiError('В комнате уже два игрока',409);room.players.push({id,name:playerName(input.name),game:fresh(room.seed,false,room.sequence)});room.start=now()+5000;}
+    if(!player){if(room.players.length===2)throw new ApiError('В комнате уже два игрока',409);room.players.push({id,name:playerName(input.name),game:fresh(room.seed,false,room.sequence)});room.start=now()+5000;}profile(id,input.name);
    }else if(input.action==='resign'){
     if(!player)throw new ApiError('Вы не участник',403);if(!room.finished){room.finished=true;room.end=now();room.winner=room.players.find(p=>p.id!==id)?.id??null;}
    }else if(input.action==='move'){

@@ -18,7 +18,7 @@ export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:nu
  const over=!pieces.some(p=>p!==null&&board.some((_,i)=>fits(board,p,i%8,Math.floor(i/8))));
  const allClear=cleared.length>0&&board.every(cell=>cell===0);
  const clearBonus=cleared.length?CLEAR_BONUS:0,allClearBonus=allClear?ALL_CLEAR_BONUS:0;
- const gained=SHAPES[shape].length*10+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus;
+ const gained=SHAPES[shape].length+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus;
  return {game:{...game,board,pieces,turn,over,score:game.score+gained},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus,allClearBonus};
 }
 export type Placement = ReturnType<typeof resolvePlacement>;
@@ -58,8 +58,9 @@ export function assistedDeal(board:number[],seed:number,turn:number){
  return {pieces,board:virtual,path};
 }
 export function buildSequence(seed:number,target:number){
- // Every placement scores at least 10. This covers all trays before the goal.
- const count=Math.ceil(target/30)+1,sequence:number[][]=[];let board=Array(64).fill(0);
+ // After P placed cells, at most 64 remain; a cleared line removes at most 8.
+ // Thus score >= P + 100*(P-64)/8 = 13.5*P-800. Each tray places >=3 cells.
+ const count=Math.ceil((target+800)/40.5)+1,sequence:number[][]=[];let board=Array(64).fill(0);
  for(let turn=0;turn<count;turn++){const next=assistedDeal(board,seed,turn);sequence.push(next.pieces);board=next.board;}
  return sequence;
 }

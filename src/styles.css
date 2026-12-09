@@ -63,3 +63,6 @@ body{-webkit-user-select:none;user-select:none}
 .modal .leader-footnote{font-size:11px;line-height:1.6;margin-bottom:0}.modal .leader-own-label{font-size:11px;margin:12px 0 0}.modal .leader-error{color:#edb568;font-size:12px}
 /* Race lobbies and results fit inside the board on compact phone layouts. */
 .board-overlay.race-overlay{padding:10px;overflow:auto}.race-overlay>svg{display:none}.race-overlay h2{font-size:20px;margin:4px 0}.race-overlay p{margin:4px 0;font-size:12px}.race-overlay .primary{padding:8px;margin:6px;flex-shrink:0}.race-overlay .room-code{margin-top:3px;font-size:16px}.opponent-strip .text-button{margin:0;padding:2px;white-space:nowrap}
+html,body{touch-action:pan-x pan-y}
+.race-overlay .text-button{margin:2px 0;font-size:11px}
+@media(max-width:700px){.modal input{font-size:16px}}

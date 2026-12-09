@@ -66,3 +66,4 @@ body{-webkit-user-select:none;user-select:none}
 html,body{touch-action:pan-x pan-y}
 .race-overlay .text-button{margin:2px 0;font-size:11px}
 @media(max-width:700px){.modal input{font-size:16px}}
+.team-card{padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:#172016}.team-card h3{font-size:15px;margin:0 0 10px}.team-member{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;font-size:12px}.team-member span{overflow-wrap:anywhere;min-width:0}.team-member b{font-variant-numeric:tabular-nums}.team-hud{font-variant-numeric:tabular-nums;font-weight:700}.invitation-settings .targets{flex-wrap:wrap}.invitation-settings .targets button{min-width:70px}

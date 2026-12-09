@@ -1,5 +1,5 @@
 export type BoardGeometry={left:number;top:number;cell:number;step:number};
-export const DRAG_GAIN=1.15;
+export const DRAG_GAIN=1.3;
 export function dragPosition(clientX:number,clientY:number,width:number,height:number,touch:boolean,board:BoardGeometry,origin?:{x:number;y:number}){
  if(origin){clientX=origin.x+(clientX-origin.x)*DRAG_GAIN;clientY=origin.y+(clientY-origin.y)*DRAG_GAIN;}
  const pixelWidth=(width-1)*board.step+board.cell;

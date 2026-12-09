@@ -61,3 +61,5 @@ body{-webkit-user-select:none;user-select:none}
 .leader-table span small{display:inline-block;margin-left:6px;color:var(--lime);font-size:10px}.leader-table tr:last-child>*{border-bottom:0}
 .leader-self{background:#c5ef6b13}.leader-medal,.leader-self td b{color:var(--lime);font-weight:800}
 .modal .leader-footnote{font-size:11px;line-height:1.6;margin-bottom:0}.modal .leader-own-label{font-size:11px;margin:12px 0 0}.modal .leader-error{color:#edb568;font-size:12px}
+/* Race lobbies and results fit inside the board on compact phone layouts. */
+.board-overlay.race-overlay{padding:10px;overflow:auto}.race-overlay>svg{display:none}.race-overlay h2{font-size:20px;margin:4px 0}.race-overlay p{margin:4px 0;font-size:12px}.race-overlay .primary{padding:8px;margin:6px;flex-shrink:0}.race-overlay .room-code{margin-top:3px;font-size:16px}.opponent-strip .text-button{margin:0;padding:2px;white-space:nowrap}

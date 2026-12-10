@@ -1,12 +1,22 @@
 export type BoardGeometry={left:number;top:number;cell:number;step:number};
 export const DRAG_GAIN=1.52;
-export function dragPosition(clientX:number,clientY:number,width:number,height:number,touch:boolean,board:BoardGeometry,origin?:{x:number;y:number}){
- if(origin){clientX=origin.x+(clientX-origin.x)*DRAG_GAIN;clientY=origin.y+(clientY-origin.y)*DRAG_GAIN;}
+export type DragSettings={gain:number;touchLift:number;mouseLift:number};
+export const DEFAULT_DRAG_SETTINGS:DragSettings={gain:DRAG_GAIN,touchLift:80,mouseLift:44};
+export const DRAG_LIMITS={gain:{min:.75,max:2.5,step:.01},touchLift:{min:0,max:160,step:2},mouseLift:{min:0,max:120,step:2}};
+export const DRAG_STORAGE_KEY='block-drag-settings';
+export function readDragSettings(raw:string|null):DragSettings{
+ let saved:Partial<DragSettings>;try{saved=JSON.parse(raw??'{}');if(!saved||typeof saved!=='object'||Array.isArray(saved))return {...DEFAULT_DRAG_SETTINGS};}catch{return {...DEFAULT_DRAG_SETTINGS};}
+ const result={...DEFAULT_DRAG_SETTINGS};
+ for(const key of Object.keys(result) as (keyof DragSettings)[]){const value=saved[key],{min,max,step}=DRAG_LIMITS[key];if(typeof value==='number'&&Number.isFinite(value))result[key]=Number((Math.round(Math.min(max,Math.max(min,value))/step)*step).toFixed(2));}
+ return result;
+}
+export function dragPosition(clientX:number,clientY:number,width:number,height:number,touch:boolean,board:BoardGeometry,origin?:{x:number;y:number},settings:DragSettings=DEFAULT_DRAG_SETTINGS){
+ if(origin){clientX=origin.x+(clientX-origin.x)*settings.gain;clientY=origin.y+(clientY-origin.y)*settings.gain;}
  const pixelWidth=(width-1)*board.step+board.cell;
  const pixelHeight=(height-1)*board.step+board.cell;
  const left=clientX-pixelWidth/2;
  // Lift the whole piece above a finger so the landing shadow stays visible.
- const top=clientY-(touch?pixelHeight+80:pixelHeight/2+44);
+ const top=clientY-(touch?pixelHeight+settings.touchLift:pixelHeight/2+settings.mouseLift);
  const x=Math.round((left-board.left)/board.step), y=Math.round((top-board.top)/board.step);
  return {left,top,x,y,index:x>=0&&y>=0&&x+width<=8&&y+height<=8?y*8+x:null};
 }

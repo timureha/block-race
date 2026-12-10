@@ -4,7 +4,7 @@ import {fresh,move,buildSequence,type Game} from '../src/game.ts';
 export type Player={id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS rooms_created ON rooms(created)');
@@ -28,11 +28,11 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
  function recordCoop(room:Room){if(room.coop&&room.players.length===2)db.prepare('INSERT INTO coop_records(pair,score) VALUES (?,?) ON CONFLICT(pair) DO UPDATE SET score=MAX(score,excluded.score)').run(pairKey(room),room.players[0].game.score);}
  function coopBest(room:Room){if(!room.coop||room.players.length!==2)return 0;return Number(db.prepare('SELECT score FROM coop_records WHERE pair=?').get(pairKey(room))?.score??0);}
  if(!hadRecords)for(const row of db.prepare('SELECT data FROM rooms').all() as {data:string}[]){try{recordCoop(JSON.parse(row.data))}catch{}}
- type Pointer={owner:string;revision:number;seq:number;active:boolean;x:number;y:number;slot:number;updated:number};
+ type Pointer={shape?:number;figureX?:number;figureY?:number;owner:string;revision:number;seq:number;active:boolean;x:number;y:number;slot:number;updated:number};
  const pointers=new Map<string,Pointer>();
  function pointerView(code:string,room:Room,id:string){const p=pointers.get(code.toUpperCase());
   if(!p||!p.active||p.owner===id||!room.coop||room.finished||p.revision!==(room.revision??0)||room.players[room.nextPlayer??0]?.id!==p.owner||now()-p.updated>1200)return null;
-  return {x:p.x,y:p.y,slot:p.slot,revision:p.revision,seq:p.seq,ttl:1200-(now()-p.updated)};
+  return {...(p.shape!==undefined?{shape:p.shape,figureX:p.figureX,figureY:p.figureY}:{}),x:p.x,y:p.y,slot:p.slot,revision:p.revision,seq:p.seq,ttl:1200-(now()-p.updated)};
  }
 
  function profile(id:string,name?:string):Rating{db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id);if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
@@ -93,9 +93,10 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
     if(input.active){
      if(room.finished||room.start===null||now()<room.start||room.players[room.nextPlayer??0]?.id!==id||input.revision!==(room.revision??0))throw new ApiError('Сейчас нельзя перемещать фигуру',409);
      if(!Number.isInteger(input.slot)||input.slot!<0||input.slot!>2||player.game.pieces[input.slot!]==null||!Number.isFinite(input.pointerX)||!Number.isFinite(input.pointerY)||Math.abs(input.pointerX!)>3||Math.abs(input.pointerY!)>3)throw new ApiError('Неверные координаты указателя');
+     if((input.figureX!==undefined||input.figureY!==undefined)&&(!Number.isFinite(input.figureX)||!Number.isFinite(input.figureY)||Math.abs(input.figureX!)>4||Math.abs(input.figureY!)>4))throw new ApiError('Неверные координаты фигуры');
     }else if(prior?.owner!==id)return {status:200,body:{ok:true}};
     for(const [key,p] of pointers)if(now()-p.updated>10000)pointers.delete(key);
-    pointers.set(code,{owner:id,revision:input.revision??-1,seq:input.pointerSeq!,active:input.active,x:input.pointerX??0,y:input.pointerY??0,slot:input.slot??0,updated:now()});
+    pointers.set(code,{...(input.active&&input.figureX!==undefined?{shape:player.game.pieces[input.slot!]!,figureX:input.figureX,figureY:input.figureY}:{}),owner:id,revision:input.revision??-1,seq:input.pointerSeq!,active:input.active,x:input.pointerX??0,y:input.pointerY??0,slot:input.slot??0,updated:now()});
     return {status:200,body:{ok:true}};
    }
    if(input.action==='join'){

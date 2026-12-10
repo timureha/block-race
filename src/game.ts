@@ -1,4 +1,34 @@
-export const SHAPES = [[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[0,2],[1,2]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]];
+const ORIGINAL_SHAPES = [[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1],[1,1]],[[0,0],[0,1],[0,2],[1,2]],[[0,0],[1,0],[2,0],[1,1]],[[0,0],[1,0],[2,0],[3,0]],[[1,0],[2,0],[0,1],[1,1]],[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]];
+
+// Keep the original IDs stable for rooms whose sequences are already stored.
+function shapeKey(shape:number[][]){return shape.map(([x,y])=>y*8+x).sort((a,b)=>a-b).join(',');}
+function rotateShape(shape:number[][]){
+ const rotated=shape.map(([x,y])=>[-y,x]);
+ const minX=Math.min(...rotated.map(p=>p[0])),minY=Math.min(...rotated.map(p=>p[1]));
+ return rotated.map(([x,y])=>[x-minX,y-minY]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+}
+function buildShapes(){
+ const shapes=ORIGINAL_SHAPES.map(s=>s.map(p=>p.slice())),seen=new Set(shapes.map(shapeKey));
+ const additions=[
+  // Solid 3x3 square, small corner, mirrored L and mirrored zigzag.
+  [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],
+  [[0,0],[0,1],[1,1]],
+  [[1,0],[1,1],[1,2],[0,2]],
+  [[0,0],[1,0],[1,1],[2,1]],
+  // Wide five-cell corner and cross.
+  [[0,0],[0,1],[0,2],[1,2],[2,2]],
+  [[1,0],[0,1],[1,1],[2,1],[1,2]],
+ ];
+ for(const source of [...ORIGINAL_SHAPES,...additions]){
+  let shape=source;
+  for(let turn=0;turn<4;turn++){
+   const key=shapeKey(shape);if(!seen.has(key)){seen.add(key);shapes.push(shape.map(p=>p.slice()));}
+   shape=rotateShape(shape);
+  }
+ }
+ return shapes;
+}
+export const SHAPES=buildShapes();
 export type Game = { board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number };
 export type TrainingMode='endless'|'score'|'time';
 export const CLEAR_BONUS=50,ALL_CLEAR_BONUS=500;

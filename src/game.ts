@@ -35,7 +35,7 @@ export const CLEAR_BONUS=50,ALL_CLEAR_BONUS=500;
 export function soloFinished(game:Game,mode:TrainingMode,target:number,timeExpired=false){return game.over||(mode==='time'?timeExpired:mode==='score'&&game.score>=target);}
 export function deal(seed:number, turn:number) { return [0,1,2].map(i=>{let x=(seed+turn*997+i*7919)|0;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)%SHAPES.length;}); }
 export function randomSeed(){return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];}
-export function fresh(seed:number,adaptive=false,sequence?:number[][]):Game {return {board:Array(64).fill(0),pieces:sequence?.[0]?.slice()??deal(seed,0),score:0,turn:0,over:false,adaptive,streak:0};}
+export function fresh(seed:number,adaptive=false,sequence?:number[][]):Game {return {board:Array(64).fill(0),pieces:sequence?.[0]?.slice()??(adaptive?assistedDeal(Array(64).fill(0),seed,0).pieces:deal(seed,0)),score:0,turn:0,over:false,adaptive,streak:0};}
 export function fits(board:number[], shape:number, x:number,y:number) {return SHAPES[shape].every(([dx,dy])=>x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8&&!board[(y+dy)*8+x+dx]);}
 export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:number,sequence?:number[][],previewOnly=false) {
  const shape=game.pieces[slot]; if(game.over||shape==null||!fits(game.board,shape,x,y))throw Error('Фигура не помещается');
@@ -58,35 +58,55 @@ export function move(game:Game,seed:number,slot:number,x:number,y:number,sequenc
 // Seeded randomness makes the same generation reproducible on client and server.
 function random(seed:number,turn:number){let state=(seed^Math.imul(turn+1,0x9e3779b9))>>>0;return ()=>{state=(state+0x6d2b79f5)|0;let n=Math.imul(state^(state>>>15),1|state);n^=n+Math.imul(n^(n>>>7),61|n);return ((n^(n>>>14))>>>0)/4294967296;};}
 function simulate(board:number[],shape:number,x:number,y:number){
- const next=board.slice();for(const [dx,dy] of SHAPES[shape])next[(y+dy)*8+x+dx]=1;
- const rows:number[]=[],cols:number[]=[];
- for(let k=0;k<8;k++){if(next.slice(k*8,k*8+8).every(Boolean))rows.push(k);if(Array.from({length:8},(_,r)=>next[r*8+k]).every(Boolean))cols.push(k);}
- for(let i=0;i<64;i++)if(rows.includes(Math.floor(i/8))||cols.includes(i%8))next[i]=0;
- let potential=0;for(let k=0;k<8;k++){let row=0,col=0;for(let j=0;j<8;j++){row+=Number(!!next[k*8+j]);col+=Number(!!next[j*8+k])}potential+=row*row+col*col;}
- return {board:next,lines:rows.length+cols.length,potential};
+ const next=board.slice(),rows=Array(8).fill(0),cols=Array(8).fill(0);
+ for(const [dx,dy] of SHAPES[shape])next[(y+dy)*8+x+dx]=1;
+ for(let i=0;i<64;i++)if(next[i]){rows[i>>3]++;cols[i&7]++;}
+ const lines=rows.filter(n=>n===8).length+cols.filter(n=>n===8).length;
+ for(let i=0;i<64;i++)if(rows[i>>3]===8||cols[i&7]===8)next[i]=0;
+ rows.fill(0);cols.fill(0);let holes=0,occupied=0;
+ for(let i=0;i<64;i++){if(next[i]){rows[i>>3]++;cols[i&7]++;occupied++;}else{
+  const x=i&7,y=i>>3;
+  if((x===0||next[i-1])&&(x===7||next[i+1])&&(y===0||next[i-8])&&(y===7||next[i+8]))holes++;
+ }}
+ const potential=rows.concat(cols).reduce((sum,n)=>sum+n*n+(n===7?12:0),0);
+ return {board:next,lines,potential,holes,occupied};
 }
-// Plan a legal three-piece route, preferring immediate clears while retaining variety.
-// This is assistance, not a guarantee for arbitrary placements by the player.
+export type DealStep={shape:number;x:number;y:number};
+// A witness proves that all three pieces can be placed, including intervening clears.
+export function verifyDeal(board:number[],pieces:number[],path:DealStep[]){
+ if(pieces.length!==3||path.length!==3)return false;
+ let next=board.slice();
+ for(let slot=0;slot<3;slot++){const p=path[slot];if(p.shape!==pieces[slot]||!SHAPES[p.shape]||!fits(next,p.shape,p.x,p.y))return false;next=simulate(next,p.shape,p.x,p.y).board;}
+ return true;
+}
+// Construct a complete route rather than accepting three individually fitting pieces.
 export function assistedDeal(board:number[],seed:number,turn:number){
- const rng=random(seed,turn),pieces:number[]=[],path:{shape:number;x:number;y:number}[]=[];let virtual=board.slice();
+ const rng=random(seed,turn),pieces:number[]=[],path:DealStep[]=[];let virtual=board.slice();
  for(let slot=0;slot<3;slot++){
   const candidates:{shape:number;x:number;y:number;board:number[];lines:number;value:number}[]=[];
   for(let shape=0;shape<SHAPES.length;shape++){
    let best:typeof candidates[number]|undefined;
-   for(let i=0;i<64;i++){const x=i%8,y=Math.floor(i/8);if(!fits(virtual,shape,x,y))continue;const result=simulate(virtual,shape,x,y);const value=result.lines*1000+result.potential+rng()*18;
+   for(let i=0;i<64;i++){const x=i&7,y=i>>3;if(!fits(virtual,shape,x,y))continue;
+    const result=simulate(virtual,shape,x,y);
+    // Prefer multi-line clears, near-complete lines and fewer isolated holes.
+    const value=result.lines*1000+result.potential-result.holes*60-result.occupied+rng()*24;
     if(!best||value>best.value)best={shape,x,y,board:result.board,lines:result.lines,value};
    }if(best)candidates.push(best);
   }
-  if(!candidates.length){pieces.push(...deal(seed,turn).slice(slot));break;}
-  // In 80% of opportunities, offer a piece that can immediately clear a line.
-  const clears=candidates.filter(c=>c.lines>0);const pool=clears.length&&rng()<.8?clears:candidates;
-  // Repeats remain possible, but are less likely within a tray.
-  const weights=pool.map(c=>(pieces.includes(c.shape)?.35:1)*(c.shape===0?.45:1));
+  if(!candidates.length)break;
+  const clears=candidates.filter(c=>c.lines>0),crowded=virtual.filter(Boolean).length>=40;
+  const pool=clears.length&&(crowded||rng()<.92)?clears:candidates;
+  const weights=pool.map(c=>(pieces.includes(c.shape)?.35:1)*(c.shape===0?.45:1)*(1+Math.max(0,c.lines-1)));
   let pick=rng()*weights.reduce((a,b)=>a+b,0),chosen=pool[pool.length-1];
   for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<0){chosen=pool[i];break;}}
   pieces.push(chosen.shape);path.push({shape:chosen.shape,x:chosen.x,y:chosen.y});virtual=chosen.board;
  }
- return {pieces,board:virtual,path};
+ if(verifyDeal(board,pieces,path))return {pieces,board:virtual,path};
+ // Safe fallback for any non-full board; a final gap clears its row/column.
+ const safe:number[]=[],route:DealStep[]=[];let next=board.slice();
+ for(let slot=0;slot<3;slot++){const i=next.findIndex(cell=>!cell);if(i<0)break;const p={shape:0,x:i&7,y:i>>3};safe.push(0);route.push(p);next=simulate(next,0,p.x,p.y).board;}
+ if(verifyDeal(board,safe,route))return {pieces:safe,board:next,path:route};
+ return {pieces:[],board:board.slice(),path:[]};
 }
 export function buildSequence(seed:number,target:number){
  // After P placed cells, at most 64 remain; a cleared line removes at most 8.

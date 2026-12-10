@@ -70,3 +70,4 @@ html,body{touch-action:pan-x pan-y}
 /* Fit tall rotations and large squares inside the existing tray slots. */
 .compact-app .piece-slot{container-type:size}
 .compact-app .shape{--shape-cell:min(var(--tray-cell,20px),calc((100cqw - (var(--shape-cols) - 1)*2px)/var(--shape-cols)),calc((100cqh - (var(--shape-rows) - 1)*2px)/var(--shape-rows)));grid-template-columns:repeat(var(--shape-cols),var(--shape-cell));grid-template-rows:repeat(var(--shape-rows),var(--shape-cell))}
+.coop-turn{color:var(--lime);font-weight:800}

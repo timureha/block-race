@@ -19,9 +19,9 @@ export function useDrag(game:Game,enabled:boolean,onDrop:(index:number,slot:numb
   const position=dragPosition(e.clientX,e.clientY,width,height,touch,board);
   e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
   active.current={origin:{x:e.clientX,y:e.clientY},slot,shape,pointer:e.pointerId,touch,width,height,board,left:position.left,top:position.top};
-  setDrag(active.current);onSelect(slot);onHover(position.index);notify.current?.(boardPoint(e.clientX,e.clientY,slot,board));
+  setDrag(active.current);onSelect(slot);onHover(position.index);notify.current?.(boardPoint(e.clientX,e.clientY,slot,board,position));
  }
- function update(e:PointerEvent<HTMLButtonElement>){const d=active.current;if(!d||d.pointer!==e.pointerId)return;e.preventDefault();const p=dragPosition(e.clientX,e.clientY,d.width,d.height,d.touch,d.board,d.origin);active.current={...d,left:p.left,top:p.top};setDrag(active.current);onHover(p.index);notify.current?.(boardPoint(e.clientX,e.clientY,d.slot,d.board));}
+ function update(e:PointerEvent<HTMLButtonElement>){const d=active.current;if(!d||d.pointer!==e.pointerId)return;e.preventDefault();const p=dragPosition(e.clientX,e.clientY,d.width,d.height,d.touch,d.board,d.origin);active.current={...d,left:p.left,top:p.top};setDrag(active.current);onHover(p.index);notify.current?.(boardPoint(e.clientX,e.clientY,d.slot,d.board,p));}
  function end(e:PointerEvent<HTMLButtonElement>){const d=active.current;if(!d||d.pointer!==e.pointerId)return;const p=dragPosition(e.clientX,e.clientY,d.width,d.height,d.touch,d.board,d.origin);cancel();if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);if(p.index!==null)onDrop(p.index,d.slot);}
  return {boardRef,drag,begin,update,end,cancel};
 }

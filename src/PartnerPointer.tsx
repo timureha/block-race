@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState,type CSSProperties} from 'react';
 import {MousePointer2} from 'lucide-react';
-import type {DragPoint} from './drag';
+import {smoothDragPose,type DragPoint,type DragPose} from './drag';
+import {SHAPES} from './game';
 
-type RemotePoint=DragPoint & {revision:number;seq:number;ttl:number};
+type RemotePoint=DragPoint & {shape?:number;revision:number;seq:number;ttl:number};
 type Options={id:string;code:string;coop:boolean;canSend:boolean;canWatch:boolean;revision:number};
 let sequence=Date.now()*1000;
 const nextSequence=()=>sequence=Math.max(sequence+1,Date.now()*1000);
@@ -30,7 +31,7 @@ export function usePartnerPointer(options:Options){
    const p=o.canSend?point.current:null,v=version.current;
    if(!sending&&((p&&(v!==sentVersion||Date.now()-lastSent>=300))||(!p&&wasActive))){
     sending=true;wasActive=!!p;sentVersion=v;lastSent=Date.now();
-    try{await request({action:'pointer',active:!!p,revision:o.revision,pointerSeq:nextSequence(),slot:p?.slot,pointerX:p?.x,pointerY:p?.y});}
+    try{await request({action:'pointer',active:!!p,revision:o.revision,pointerSeq:nextSequence(),slot:p?.slot,pointerX:p?.x,pointerY:p?.y,figureX:p?.figureX,figureY:p?.figureY});}
     catch{if(!stopped){sentVersion=-1;if(!p)wasActive=true;}}
     finally{sending=false;}
    }
@@ -51,4 +52,27 @@ export function usePartnerPointer(options:Options){
 
 export function PointerArrow({x,y,label,bot=false}:{x:number;y:number;label?:string;bot?:boolean}){
  return <span aria-hidden="true" className={'partner-pointer '+(bot?'bot-pointer':'')} style={{left:x*100+'%',top:y*100+'%','--pointer-x':x*100+'%','--pointer-y':y*100+'%'} as CSSProperties}><MousePointer2 fill="currentColor"/>{label&&<small>{label}</small>}</span>;
+}
+
+export function PartnerDrag({point,label}:{point:RemotePoint;label?:string}){
+ const target:DragPose={x:point.x,y:point.y,figureX:point.figureX??point.x,figureY:point.figureY??point.y};
+ const shown=useRef(target),[pose,setPose]=useState(target);
+ useEffect(()=>{
+  let frame=0,stopped=false,last=performance.now();
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick=(now:number)=>{
+   if(stopped)return;
+   const next=reduced?target:smoothDragPose(shown.current,target,now-last);last=Math.max(last,now);
+   const close=Math.max(Math.abs(next.x-target.x),Math.abs(next.y-target.y),Math.abs(next.figureX-target.figureX),Math.abs(next.figureY-target.figureY))<.0005;
+   shown.current=close?target:next;setPose(shown.current);
+   if(!close)frame=requestAnimationFrame(tick);
+  };
+  frame=requestAnimationFrame(tick);
+  return()=>{stopped=true;cancelAnimationFrame(frame)};
+ },[point.x,point.y,point.figureX,point.figureY]);
+ const shape=point.shape===undefined?undefined:SHAPES[point.shape];
+ return <div className="partner-motion">
+  {shape&&point.figureX!==undefined&&point.figureY!==undefined&&<div aria-hidden="true" className="partner-drag-piece" style={{left:pose.figureX*100+'%',top:pose.figureY*100+'%',gridTemplateColumns:`repeat(${Math.max(...shape.map(p=>p[0]))+1},var(--partner-cell))`,gridTemplateRows:`repeat(${Math.max(...shape.map(p=>p[1]))+1},var(--partner-cell))`}}>{shape.map(([x,y],i)=><i key={i} className={'c'+(point.shape!%5+1)} style={{gridColumn:x+1,gridRow:y+1}}/>)}</div>}
+  <PointerArrow x={pose.x} y={pose.y} label={label}/>
+ </div>;
 }

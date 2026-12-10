@@ -6,13 +6,20 @@ export function dragPosition(clientX:number,clientY:number,width:number,height:n
  const pixelHeight=(height-1)*board.step+board.cell;
  const left=clientX-pixelWidth/2;
  // Lift the whole piece above a finger so the landing shadow stays visible.
- const top=clientY-(touch?pixelHeight+68:pixelHeight/2+36);
+ const top=clientY-(touch?pixelHeight+80:pixelHeight/2+44);
  const x=Math.round((left-board.left)/board.step), y=Math.round((top-board.top)/board.step);
  return {left,top,x,y,index:x>=0&&y>=0&&x+width<=8&&y+height<=8?y*8+x:null};
 }
 
-export type DragPoint={x:number;y:number;slot:number};
-export function boardPoint(clientX:number,clientY:number,slot:number,board:BoardGeometry):DragPoint{
+export type DragPoint={x:number;y:number;slot:number;figureX?:number;figureY?:number};
+export function boardPoint(clientX:number,clientY:number,slot:number,board:BoardGeometry,figure?:{left:number;top:number}):DragPoint{
  const extent=board.step*7+board.cell;
- return {x:(clientX-board.left)/extent,y:(clientY-board.top)/extent,slot};
+ return {x:(clientX-board.left)/extent,y:(clientY-board.top)/extent,slot,...(figure?{figureX:(figure.left-board.left)/extent,figureY:(figure.top-board.top)/extent}:{})};
+}
+
+export type DragPose={x:number;y:number;figureX:number;figureY:number};
+// Frame-rate independent smoothing, with no overshoot or invented motion between packets.
+export function smoothDragPose(current:DragPose,target:DragPose,elapsedMs:number):DragPose{
+ const alpha=-Math.expm1(-Math.max(0,Math.min(elapsedMs,50))/45);
+ return {x:current.x+(target.x-current.x)*alpha,y:current.y+(target.y-current.y)*alpha,figureX:current.figureX+(target.figureX-current.figureX)*alpha,figureY:current.figureY+(target.figureY-current.figureY)*alpha};
 }

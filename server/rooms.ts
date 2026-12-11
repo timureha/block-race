@@ -168,6 +168,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
      room.nextPlayer=nextActive(room,room.nextPlayer??0);room.players.forEach(p=>{p.game=player.game;});
      if(player.game.over){room.endReason='no_moves';room.finished=true;room.winner=null;}
     }else if(room.mode!=='time'&&(room.teamBattle?teamScores(room)[player.team!]:player.game.score)>=room.target){if(room.teamBattle)finish(room,'target');else{room.endReason='target';room.winner=id;room.finished=true;}}
+    else if(!room.race&&!room.teamBattle&&room.players.length===2&&room.players.some(p=>p.game.over)&&room.players[0].game.score!==room.players[1].game.score){const leader=room.players[0].game.score>room.players[1].game.score?room.players[0]:room.players[1];if(!leader.game.over)finish(room,'no_moves');else if(room.players.every(p=>p.game.over))finish(room);}
     else if(room.players.every(p=>p.game.over))finish(room);
     if(room.finished)room.end=now();
    }else throw new ApiError('Неизвестное действие');

@@ -40,7 +40,7 @@ function resultReason(room:Room){
   case 'cancelled':return room.endedBy?room.endedBy+' отменил комнату.':'Комната отменена до старта.';
   case 'time':return 'Время вышло — итог определён по очкам.';
   case 'target':return room.teamBattle?'Команда достигла общей цели по очкам.':'Игрок достиг цели по очкам.';
-  case 'no_moves':return room.coop?'На общем поле больше нет допустимых ходов.':'У всех оставшихся участников закончились ходы.';
+  case 'no_moves':return room.coop?'На общем поле больше нет допустимых ходов.':'Игрок без ходов уступил по очкам или ходы закончились у всех.';
   case 'bot_error':return 'Не удалось рассчитать ход бота. Начни новую игру.';
   case 'expired':return 'Срок комнаты истёк. Создай новую комнату.';
   case 'unavailable':return 'Комната больше недоступна на сервере.';

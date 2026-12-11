@@ -315,3 +315,7 @@ test('cooperative drag transmits the authoritative shape and validates figure co
   api('POST',a,{...point,active:false,pointerSeq:2});assert.equal(api('POST',b,{action:'pointer-read',code}).body.pointer,null);
  }finally{s.db.close()}
 });
+
+test('duel ends immediately when the player without moves is behind',()=>{
+ const db=new DatabaseSync(':memory:');let now=10000;try{const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',mode:'time',duration:120}).body.code;api('POST',b,{action:'join',code});now=15000;const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);raw.players[0].game.over=true;raw.players[0].game.score=3;raw.players[1].game.score=4;raw.players[1].game.pieces=[0,0,0];db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(raw),code);const result=api('POST',b,{action:'move',code,slot:0,x:0,y:0,score:4});assert.equal(result.status,200);assert.equal(result.body.finished,true);assert.equal(result.body.winner,'you');assert.equal(result.body.end,now);assert.equal(api('GET',a,{code}).body.winner,'opponent');}finally{db.close()}
+});

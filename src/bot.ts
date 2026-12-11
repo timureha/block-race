@@ -21,6 +21,6 @@ export function chooseBotMove(g:Game,seed:number,sequence:number[][],level:Diffi
 export function botOutcome(human:Game,bot:Game,target:number,timed=false,expired=false):{finished:boolean;winner:'you'|'opponent'|null}{
  if(!timed&&human.score>=target)return {finished:true,winner:'you'};
  if(!timed&&bot.score>=target)return {finished:true,winner:'opponent'};
- if(expired||(human.over&&bot.over))return {finished:true,winner:human.score===bot.score?null:human.score>bot.score?'you':'opponent'};
+ if(expired||(human.over&&bot.over)||(human.over&&bot.score>human.score)||(bot.over&&human.score>bot.score))return {finished:true,winner:human.score===bot.score?null:human.score>bot.score?'you':'opponent'};
  return {finished:false,winner:null};
 }

@@ -194,7 +194,7 @@ test('cooperative room enforces alternating moves, one shared tray, endless scor
   const api=createRoomService(db,()=>now),created=api('POST',a,{action:'create',coop:true,ranked:true,race:true,teamBattle:true,mode:'time',duration:30}).body,code=created.code;
   assert.equal(created.coop,true);assert.equal(created.mode,'endless');assert.equal(created.ranked,false);assert.equal(created.teamBattle,false);assert.equal(created.race,false);assert.equal(created.sequence,undefined);
   const joined=api('POST',b,{action:'join',code}).body;assert.deepEqual(joined.players[0].game,joined.players[1].game);assert.equal(joined.myTurn,false);
-  assert.equal(api('POST',c,{action:'join',code}).status,409);assert.equal(api('GET',c,{code}).status,403);
+  assert.equal(api('POST',c,{action:'join',code}).status,200);assert.equal(api('GET',c,{code}).status,200);
   assert.equal(api('POST',a,{action:'move',code,slot:0,x:0,y:0,score:0,revision:0}).status,409);
   now=15000;
   const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);for(const p of raw.players){p.game.pieces=[0,0,0];p.game.score=10000;}
@@ -207,10 +207,10 @@ test('cooperative room enforces alternating moves, one shared tray, endless scor
   assert.equal(api('POST',b,{action:'move',code,slot:1,x:0,y:0,score:10001,revision:1}).status,400);
   assert.equal(api('GET',b,{code}).body.myTurn,true);
   api('POST',b,{action:'move',code,slot:1,x:1,y:0,score:10001,revision:1});
-  const third=api('POST',a,{action:'move',code,slot:2,x:2,y:0,score:10002,revision:2}).body;
+  const third=api('POST',c,{action:'move',code,slot:2,x:2,y:0,score:10002,revision:2}).body;
   assert.equal(third.revision,3);assert.equal(third.players[0].game.turn,1);assert.equal(third.players[0].game.pieces.length,3);assert.deepEqual(third.players[0].game,third.players[1].game);
   now+=120000;const reloaded=createRoomService(db,()=>now)('POST',b,{action:'join',code}).body;
-  assert.equal(reloaded.finished,false);assert.equal(reloaded.revision,3);assert.equal(reloaded.myTurn,true);assert.equal(reloaded.players[1].game.score,10003);
+  assert.equal(reloaded.finished,false);assert.equal(reloaded.revision,3);assert.equal(reloaded.myTurn,false);assert.equal(reloaded.players[1].game.score,10003);
   assert.ok(!JSON.stringify(reloaded).includes(a));assert.equal(api('POST',a,{action:'profile'}).body.rating,1000);
  }finally{db.close()}
 });

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createRoomService} from '../server/rooms.ts';
 import {createLobbyService} from '../server/lobby.ts';
-const ids=Array.from({length:4},(_,i)=>'social-player-1234567890-'+i);
+import {fits} from '../src/game.ts';
+const ids=Array.from({length:12},(_,i)=>'social-player-1234567890-'+i);
 function setup(){
  const db=new DatabaseSync(':memory:');let now=10000;
  const rooms=createRoomService(db,()=>now),lobby=createLobbyService(rooms,()=>now);
@@ -107,3 +108,8 @@ test('reactions are rate limited, expire, and disappear immediately after a move
   assert.equal(signal(0,{revision:2,kind:'nice'}).status,409);
  }finally{s.db.close()}
 });
+
+test('cooperative room admits ten players and cycles turns past joined and departed players',()=>{
+ const s=setup();try{const code=s.post(0,{action:'create',coop:true}).body.code;for(let i=1;i<10;i++)assert.equal(s.post(i,{action:'join',code,name:'Player '+i}).status,200);assert.equal(s.read(0,code).players.length,10);assert.equal(s.post(10,{action:'join',code}).status,409);s.advance(5000);let r=s.read(0,code);assert.equal(r.start,15000);for(let i=0;i<4;i++){const slot=r.players[i].game.pieces.findIndex(v=>v!==null);assert.ok(slot>=0);const open=r.players[i].game.board.findIndex((_,n)=>fits(r.players[i].game.board,r.players[i].game.pieces[slot],n%8,Math.floor(n/8)));const placed=s.post(i,{action:'move',code,round:1,revision:r.revision,slot,x:open%8,y:Math.floor(open/8),score:r.players[i].game.score});assert.equal(placed.status,200);r=s.read((i+1)%10,code);assert.equal(r.nextPlayer,i+1);assert.equal(r.myTurn,true);}const j=s.post(4,{action:'resign',code,round:1});assert.equal(j.status,200);assert.equal(s.read(0,code).nextPlayer,5);}finally{s.db.close()}
+});
+test('cooperative room stops admitting players at ten',()=>{const s=setup();try{const code=s.post(0,{action:'create',coop:true}).body.code;for(let i=1;i<10;i++)s.post(i,{action:'join',code});assert.equal(s.post(10,{action:'join',code}).status,409);}finally{s.db.close()}});

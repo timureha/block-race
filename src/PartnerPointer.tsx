@@ -4,6 +4,7 @@ import {smoothDragPose,type DragPoint,type DragPose} from './drag';
 import {SHAPES} from './game';
 
 type RemotePoint=DragPoint & {shape?:number;round?:number;revision:number;seq:number;ttl:number};
+type BotPoint={shape:number;figureX:number;figureY:number;x:number;y:number;};
 type Options={id:string;code:string;coop:boolean;canSend:boolean;canWatch:boolean;round:number;revision:number};
 let sequence=Date.now()*1000;
 const nextSequence=()=>sequence=Math.max(sequence+1,Date.now()*1000);
@@ -75,4 +76,11 @@ export function PartnerDrag({point,label}:{point:RemotePoint;label?:string}){
   {shape&&point.figureX!==undefined&&point.figureY!==undefined&&<div aria-hidden="true" className="partner-drag-piece" style={{left:pose.figureX*100+'%',top:pose.figureY*100+'%',gridTemplateColumns:`repeat(${Math.max(...shape.map(p=>p[0]))+1},var(--partner-cell))`,gridTemplateRows:`repeat(${Math.max(...shape.map(p=>p[1]))+1},var(--partner-cell))`}}>{shape.map(([x,y],i)=><i key={i} className={'c'+(point.shape!%5+1)} style={{gridColumn:x+1,gridRow:y+1}}/>)}</div>}
   <PointerArrow x={pose.x} y={pose.y} label={label}/>
  </div>;
+}
+
+export function BotDrag({point}:{point:BotPoint}){
+ const target:DragPose={x:point.x,y:point.y,figureX:point.figureX,figureY:point.figureY};
+ const shown=useRef(target),[pose,setPose]=useState(target);
+ useEffect(()=>{let frame=0,stopped=false,last=performance.now();const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;const tick=(now:number)=>{if(stopped)return;const next=reduced?target:smoothDragPose(shown.current,target,now-last);last=Math.max(last,now);const close=Math.max(Math.abs(next.x-target.x),Math.abs(next.y-target.y),Math.abs(next.figureX-target.figureX),Math.abs(next.figureY-target.figureY))<.0005;shown.current=close?target:next;setPose(shown.current);if(!close)frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);return()=>{stopped=true;cancelAnimationFrame(frame)}},[point.x,point.y,point.figureX,point.figureY]);
+ const shape=SHAPES[point.shape];return <div aria-hidden="true" className="partner-motion bot-motion"><div className="partner-drag-piece bot-drag-piece" style={{left:pose.figureX*100+'%',top:pose.figureY*100+'%',gridTemplateColumns:`repeat(${Math.max(...shape.map(p=>p[0]))+1},var(--partner-cell))`,gridTemplateRows:`repeat(${Math.max(...shape.map(p=>p[1]))+1},var(--partner-cell))`}}>{shape.map(([x,y],i)=><i key={i} className={'c'+(point.shape%5+1)} style={{gridColumn:x+1,gridRow:y+1}}/> )}</div><PointerArrow x={pose.x} y={pose.y} bot/></div>;
 }

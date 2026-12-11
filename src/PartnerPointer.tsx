@@ -3,8 +3,8 @@ import {MousePointer2} from 'lucide-react';
 import {smoothDragPose,type DragPoint,type DragPose} from './drag';
 import {SHAPES} from './game';
 
-type RemotePoint=DragPoint & {shape?:number;revision:number;seq:number;ttl:number};
-type Options={id:string;code:string;coop:boolean;canSend:boolean;canWatch:boolean;revision:number};
+type RemotePoint=DragPoint & {shape?:number;round?:number;revision:number;seq:number;ttl:number};
+type Options={id:string;code:string;coop:boolean;canSend:boolean;canWatch:boolean;round:number;revision:number};
 let sequence=Date.now()*1000;
 const nextSequence=()=>sequence=Math.max(sequence+1,Date.now()*1000);
 
@@ -31,23 +31,23 @@ export function usePartnerPointer(options:Options){
    const p=o.canSend?point.current:null,v=version.current;
    if(!sending&&((p&&(v!==sentVersion||Date.now()-lastSent>=300))||(!p&&wasActive))){
     sending=true;wasActive=!!p;sentVersion=v;lastSent=Date.now();
-    try{await request({action:'pointer',active:!!p,revision:o.revision,pointerSeq:nextSequence(),slot:p?.slot,pointerX:p?.x,pointerY:p?.y,figureX:p?.figureX,figureY:p?.figureY});}
+    try{await request({action:'pointer',active:!!p,round:o.round,revision:o.revision,pointerSeq:nextSequence(),slot:p?.slot,pointerX:p?.x,pointerY:p?.y,figureX:p?.figureX,figureY:p?.figureY});}
     catch{if(!stopped){sentVersion=-1;if(!p)wasActive=true;}}
     finally{sending=false;}
    }
    if(o.canWatch&&!reading){
     reading=true;
-    try{const data=await request({action:'pointer-read'});if(!stopped){const p=data.pointer as RemotePoint|null;setRemote(p&&p.revision===latest.current.revision&&latest.current.canWatch?{...p,until:Date.now()+p.ttl}:null);}}
+    try{const data=await request({action:'pointer-read'});if(!stopped){const p=data.pointer as RemotePoint|null;setRemote(p&&(p.round??1)===latest.current.round&&p.revision===latest.current.revision&&latest.current.canWatch?{...p,until:Date.now()+p.ttl}:null);}}
     catch{if(!stopped)setRemote(null);}finally{reading=false;}
    }
    if(!stopped)setRemote(p=>p&&p.until<=Date.now()?null:p);
   }
   const timer=setInterval(()=>void tick(),100);void tick();
   return()=>{stopped=true;clearInterval(timer);controller.abort();point.current=null;
-   if(wasActive)void request({action:'pointer',active:false,pointerSeq:nextSequence()},true).catch(()=>{});
+   if(wasActive)void request({action:'pointer',active:false,round:options.round,pointerSeq:nextSequence()},true).catch(()=>{});
   };
- },[options.id,options.code,options.coop]);
- return {publish,remote:options.canWatch&&remote?.revision===options.revision?remote:null};
+ },[options.id,options.code,options.coop,options.round]);
+ return {publish,remote:options.canWatch&&(remote?.round??1)===options.round&&remote?.revision===options.revision?remote:null};
 }
 
 export function PointerArrow({x,y,label,bot=false}:{x:number;y:number;label?:string;bot?:boolean}){

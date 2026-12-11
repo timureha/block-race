@@ -1,0 +1,147 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createRoomService} from '../server/rooms.ts';
+import {createLobbyService} from '../server/lobby.ts';
+const a='online-player-a-1234567890',b='online-player-b-1234567890',c='online-player-c-1234567890';
+function setup(){
+ const db=new DatabaseSync(':memory:');let now=10000;
+ const rooms=createRoomService(db,()=>now),lobby=createLobbyService(rooms,()=>now);
+ const call=(id,input)=>lobby('POST',id,input);
+ const beat=(id,name=id,available=true,room)=>call(id,{action:'heartbeat',name,available,room});
+ beat(a,'Алиса');beat(b,'Борис');beat(c,'Саша');
+ const key=(id,other)=>beat(id).body.players.find(p=>p.name===other).id;
+ const bkey=key(a,'Борис');beat(a,'Алиса');
+ return {db,rooms,call,beat,bkey,advance(ms){now+=ms}};
+}
+test('online presence expires, busy state is visible and bearer identities never leak',()=>{
+ const s=setup();try{
+  let state=s.beat(a,'Алиса').body;assert.equal(state.players.length,2);assert.ok(!JSON.stringify(state).includes(b));assert.ok(!JSON.stringify(state).includes(a));
+  s.beat(b,'Борис',false);assert.equal(s.beat(a).body.players.find(p=>p.id===s.bkey).available,false);
+  assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,409);
+  s.advance(30000);assert.deepEqual(s.beat(a).body.players,[]);
+  assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,409);
+  assert.equal(s.call('bad',{action:'heartbeat'}).status,401);
+ }finally{s.db.close()}
+});
+test('both invitation kinds create the agreed shared match only upon acceptance; retries reuse it',()=>{
+ for(const ranked of [false,true]){const s=setup();try{
+  const sent=s.call(a,{action:'invite',to:s.bkey,ranked,mode:'time',duration:30,target:10000});assert.equal(sent.status,200);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,0);
+  const invitation=s.beat(b,'Борис').body.invitations[0];assert.equal(invitation.direction,'incoming');assert.equal(invitation.ranked,ranked);assert.equal(invitation.duration,30);
+  assert.equal(s.call(a,{action:'accept',invite:invitation.id}).status,403);
+  assert.equal(s.call(c,{action:'accept',invite:invitation.id}).status,404);
+  const accepted=s.call(b,{action:'accept',invite:invitation.id});assert.equal(accepted.status,200);const code=accepted.body.invitations[0].code;
+  assert.equal(s.call(b,{action:'accept',invite:invitation.id}).body.invitations[0].code,code);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,1);
+  const ar=s.rooms('GET',a,{code}).body,br=s.rooms('GET',b,{code}).body;
+  assert.equal(ar.ranked,ranked);assert.equal(ar.mode,'time');assert.equal(ar.target,10000);assert.equal(ar.duration,30);assert.equal(ar.start,br.start);assert.deepEqual(ar.sequence,br.sequence);
+  assert.equal(s.beat(a).body.invitations[0].code,code);
+  assert.equal(s.beat(c).body.players.find(p=>p.id===s.bkey).available,false);
+  assert.equal(s.call(c,{action:'invite',to:s.bkey}).status,409);
+  assert.equal(s.call(a,{action:'ack',invite:invitation.id}).status,200);assert.equal(s.beat(a).body.invitations.length,0);
+  assert.equal(s.beat(b).body.invitations.length,1);
+  s.rooms('POST',b,{action:'resign',code});
+  assert.equal(s.rooms('POST',a,{action:'profile'}).body.rating,ranked?1025:1000);
+  assert.equal(s.beat(c).body.players.find(p=>p.id===s.bkey).available,true);
+ }finally{s.db.close()}}
+});
+test('decline, cancellation, timeout, sender offline and cooldown never start a match',()=>{
+ for(const action of ['decline','cancel','timeout','offline']){const s=setup();try{
+  const i=s.call(a,{action:'invite',to:s.bkey}).body.invitations[0];
+  assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,409);
+  if(action==='decline'||action==='cancel'){
+   assert.equal(s.call(action==='decline'?a:b,{action,invite:i.id}).status,403);
+   assert.equal(s.call(action==='decline'?b:a,{action,invite:i.id}).status,200);
+  }else if(action==='timeout'){s.advance(60001);s.beat(b)}else{s.advance(30001);s.beat(b)}
+  assert.equal(s.call(b,{action:'accept',invite:i.id}).status,409);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,0);
+  if(action==='cancel')assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,429);
+ }finally{s.db.close()}}
+});
+test('competing invitations cannot place the same recipient into two games',()=>{
+ const s=setup();try{
+  const one=s.call(a,{action:'invite',to:s.bkey}).body.invitations[0];
+  const two=s.call(c,{action:'invite',to:s.bkey}).body.invitations[0];
+  assert.equal(s.call(b,{action:'accept',invite:one.id}).status,200);
+  assert.equal(s.call(b,{action:'accept',invite:two.id}).status,409);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,1);
+ }finally{s.db.close()}
+});
+test('joining another match cancels pending invitations and exposes no room codes to others',()=>{
+ const s=setup();try{
+  const i=s.call(a,{action:'invite',to:s.bkey}).body.invitations[0];
+  const code=s.rooms('POST',b,{action:'create'}).body.code;
+  s.beat(b,'Борис',false,code);
+  assert.equal(s.call(b,{action:'accept',invite:i.id}).status,409);
+  const state=s.beat(c).body;assert.ok(!JSON.stringify(state).includes(code));assert.deepEqual(state.invitations,[]);
+ }finally{s.db.close()}
+});
+
+test('online race invitation creates one friendly waiting race and retries reuse it',()=>{
+ const s=setup();try{
+  const i=s.call(a,{action:'invite',to:s.bkey,race:true,ranked:true,mode:'time',duration:120}).body.invitations[0];
+  assert.equal(i.race,true);assert.equal(i.ranked,false);
+  const accepted=s.call(b,{action:'accept',invite:i.id});assert.equal(accepted.status,200);const code=accepted.body.invitations[0].code;
+  const room=s.rooms('GET',a,{code}).body;assert.equal(room.race,true);assert.equal(room.ranked,false);assert.equal(room.start,null);assert.equal(room.duration,120);
+  assert.equal(s.call(b,{action:'accept',invite:i.id}).body.invitations[0].code,code);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,1);
+ }finally{s.db.close()}
+});
+test('existing friendly and ranked rooms keep code and authoritative rules on invitation',()=>{
+ for(const ranked of [false,true]){const s=setup();try{
+  const code=s.rooms('POST',a,{action:'create',ranked,mode:'time',duration:30,target:10000}).body.code;
+  s.beat(a,'Алиса',false,code);
+  const sent=s.call(a,{action:'invite',to:s.bkey,room:code,ranked:!ranked,race:true,target:1000,duration:120});assert.equal(sent.status,200);
+  const i=sent.body.invitations[0];assert.equal(i.ranked,ranked);assert.equal(i.race,false);assert.equal(i.duration,30);assert.equal(i.target,10000);
+  assert.equal(s.beat(a,'Алиса',false,code).body.invitations[0].status,'pending');
+  assert.equal(s.call(b,{action:'accept',invite:i.id}).body.invitations[0].code,code);
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,1);assert.equal(s.rooms('GET',a,{code}).body.players.length,2);
+ }finally{s.db.close()}}
+});
+test('race host can invite multiple people into same room and heartbeat preserves invitations',()=>{
+ const s=setup();try{
+  const code=s.rooms('POST',a,{action:'create',race:true}).body.code;s.beat(a,'Алиса',false,code);
+  const ckey=s.beat(a,'Алиса',false,code).body.players.find(p=>p.name==='Саша').id;
+  const first=s.call(a,{action:'invite',to:s.bkey,room:code}).body.invitations[0];s.advance(5000);
+  const second=s.call(a,{action:'invite',to:ckey,room:code}).body.invitations.find(i=>i.id!==first.id);
+  assert.equal(s.call(b,{action:'accept',invite:first.id}).status,200);
+  assert.equal(s.beat(a,'Алиса',false,code).body.invitations.find(i=>i.id===second.id).status,'pending');
+  assert.equal(s.call(c,{action:'accept',invite:second.id}).body.invitations.find(i=>i.id===second.id).code,code);
+  assert.equal(s.rooms('GET',a,{code}).body.players.length,3);assert.equal(s.rooms('GET',a,{code}).body.start,null);
+ }finally{s.db.close()}
+});
+test('nonhosts cannot invite into rooms and race start invalidates pending invitation',()=>{
+ const s=setup();try{
+  const code=s.rooms('POST',a,{action:'create',race:true}).body.code;s.rooms('POST',c,{action:'join',code});
+  s.beat(a,'Алиса',false,code);s.beat(c,'Саша',false,code);
+  assert.equal(s.call(c,{action:'invite',to:s.bkey,room:code}).status,409);
+  const i=s.call(a,{action:'invite',to:s.bkey,room:code}).body.invitations[0];s.rooms('POST',a,{action:'start',code});
+  assert.equal(s.call(b,{action:'accept',invite:i.id}).status,409);
+  assert.equal(s.rooms('GET',a,{code}).body.players.length,2);
+ }finally{s.db.close()}
+});
+
+test('team invitations create friendly team room and preserve it for subsequent teammates',()=>{
+ const s=setup();try{
+  const first=s.call(a,{action:'invite',to:s.bkey,teamBattle:true,race:true,ranked:true,mode:'time',duration:60}).body.invitations[0];
+  assert.equal(first.teamBattle,true);assert.equal(first.race,false);assert.equal(first.ranked,false);
+  const code=s.call(b,{action:'accept',invite:first.id}).body.invitations[0].code;
+  const room=s.rooms('GET',a,{code}).body;assert.equal(room.teamBattle,true);assert.equal(room.start,null);assert.deepEqual(room.players.map(p=>p.team),[0,1]);
+  s.advance(5000);const ckey=s.beat(a,'Алиса',false,code).body.players.find(p=>p.name==='Саша').id;
+  const next=s.call(a,{action:'invite',room:code,to:ckey,teamBattle:false,ranked:true}).body.invitations.find(i=>i.status==='pending');
+  assert.equal(next.teamBattle,true);assert.equal(next.ranked,false);
+  assert.equal(s.call(c,{action:'accept',invite:next.id}).status,200);
+  assert.equal(s.rooms('GET',a,{code}).body.players.length,3);assert.equal(s.rooms('POST',a,{action:'start',code}).status,409);
+ }finally{s.db.close()}
+});
+
+test('cooperative invitations create or reuse an endless room with a shared board',()=>{
+ for(const existing of [false,true]){const s=setup();try{
+  let code=existing?s.rooms('POST',a,{action:'create',coop:true}).body.code:undefined;if(code)s.beat(a,'Алиса',false,code);
+  const invitation=s.call(a,{action:'invite',to:s.bkey,room:code,coop:true,teamBattle:true,ranked:true,mode:'time'}).body.invitations[0];
+  assert.equal(invitation.coop,true);assert.equal(invitation.mode,'endless');assert.equal(invitation.ranked,false);
+  const accepted=s.call(b,{action:'accept',invite:invitation.id});assert.equal(accepted.status,200);const joinedCode=accepted.body.invitations[0].code;if(code)assert.equal(joinedCode,code);code=joinedCode;
+  const room=s.rooms('GET',a,{code}).body;assert.equal(room.coop,true);assert.equal(room.mode,'endless');assert.deepEqual(room.players[0].game,room.players[1].game);
+ }finally{s.db.close()}}
+});

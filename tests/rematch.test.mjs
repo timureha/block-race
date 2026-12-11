@@ -1,0 +1,117 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createRoomService} from '../server/rooms.ts';
+const ids=Array.from({length:10},(_,i)=>'rematch-player-1234567890-'+i);
+function setup(options={},count=2){
+ const db=new DatabaseSync(':memory:');let time=10000;let api=createRoomService(db,()=>time);
+ const {code}=api('POST',ids[0],{action:'create',name:'Игрок 1',...options}).body;
+ for(let i=1;i<count;i++)assert.equal(api('POST',ids[i],{action:'join',code,name:'Игрок '+(i+1)}).status,200);
+ if(options.race||options.teamBattle)assert.equal(api('POST',ids[0],{action:'start',code}).status,200);
+ time+=5000;
+ const post=(i,body)=>api('POST',ids[i],{code,...body});
+ const read=(i=0)=>api('GET',ids[i],{code}).body;
+ const edit=fn=>{const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);fn(room);db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);};
+ function finish(i=0){const r=read(i);edit(room=>{for(const p of room.players)p.game.pieces=[0,0,0];room.players[i].game.score=room.target-1;});return post(i,{action:'move',round:r.round,slot:0,x:0,y:0,score:r.target-1});}
+ return {db,code,post,read,edit,finish,advance(ms){time+=ms},restart(){api=createRoomService(db,()=>time)}};
+}
+
+test('duel rematch waits for both, can cancel readiness and starts once with fresh shared pieces',()=>{
+ const s=setup();try{
+  const before=s.read();assert.equal(s.post(0,{action:'rematch',round:1,ready:true}).status,409);
+  assert.equal(s.finish().body.finished,true);
+  assert.equal(s.post(2,{action:'rematch',round:1,ready:true}).status,403);
+  assert.equal(s.post(0,{action:'rematch',round:1,ready:'yes'}).status,400);
+  assert.equal(s.post(0,{action:'rematch',ready:true}).status,409);
+  s.post(0,{action:'rematch',round:1,ready:true});s.post(0,{action:'rematch',round:1,ready:true});
+  assert.equal(s.read().players.filter(p=>p.rematchReady).length,1);
+  s.post(0,{action:'rematch',round:1,ready:false});s.post(1,{action:'rematch',round:1,ready:true});
+  assert.equal(s.read().finished,true);assert.equal(s.read().round,1);
+  s.restart();assert.equal(s.read().players[1].rematchReady,true);
+  const next=s.post(0,{action:'rematch',round:1,ready:true}).body;
+  assert.equal(next.round,2);assert.equal(next.finished,false);assert.equal(next.start,20000);
+  assert.equal(next.end,null);assert.equal(next.winner,null);assert.equal(next.endReason,undefined);
+  assert.notEqual(next.seed,before.seed);assert.notDeepEqual(next.sequence,before.sequence);
+  assert.equal(next.target,before.target);assert.equal(next.mode,before.mode);
+  assert.deepEqual(next.players[0].game,next.players[1].game);
+  assert.ok(next.players.every(p=>p.game.score===0&&p.game.board.every(c=>c===0)&&!p.game.over&&!p.rematchReady&&!p.left));
+  assert.ok(!JSON.stringify(next).includes(ids[1]));
+  for(const round of [undefined,1])for(const action of ['rematch','move','resign','start','team'])assert.equal(s.post(0,{action,round,ready:true,slot:0,x:0,y:0,score:0}).status,409);
+  assert.equal(s.read().round,2);assert.equal(s.read().finished,false);
+  assert.equal(s.post(0,{action:'move',round:2,slot:0,x:0,y:0,score:0}).status,409);
+  s.advance(5000);assert.equal(s.post(0,{action:'move',round:2,slot:0,x:0,y:0,score:0}).status,200);
+  assert.equal(s.read(1).players[0].game.score>0,true);
+ }finally{s.db.close()}
+});
+
+test('ranked rematches rate each round exactly once and preserve totals across restart',()=>{
+ const s=setup({ranked:true});try{
+  const one=s.finish().body;assert.deepEqual(one.ratingDeltas,[25,-25]);
+  s.post(0,{action:'rematch',round:1,ready:true});const two=s.post(1,{action:'rematch',round:1,ready:true}).body;
+  assert.equal(two.ranked,true);assert.equal(two.rated,undefined);assert.equal(two.ratingDeltas,undefined);
+  assert.deepEqual(two.players.map(p=>p.rating),[1025,975]);
+  s.advance(5000);assert.deepEqual(s.finish(1).body.ratingDeltas,[-25,25]);
+  s.restart();s.read();s.read(1);
+  assert.deepEqual(s.read().players.map(p=>p.rating),[1000,1000]);
+  assert.deepEqual(s.db.prepare('SELECT wins,losses FROM ratings ORDER BY id').all().map(p=>({...p})),[{wins:1,losses:1},{wins:1,losses:1}]);
+  s.post(0,{action:'rematch',round:2,ready:true});s.post(1,{action:'rematch',round:2,ready:true});
+  assert.equal(s.read().round,3);assert.equal(s.post(0,{action:'resign',round:1}).status,409);
+  assert.equal(s.read().finished,false);
+ }finally{s.db.close()}
+});
+
+test('race and team rematches require the whole room and preserve teams and time rules',()=>{
+ for(const options of [{race:true,mode:'time',duration:30},{teamBattle:true,mode:'time',duration:60}]){
+  const s=setup(options,options.race?10:4);try{
+   const before=s.read(),count=before.players.length;
+   s.advance(options.duration*1000);assert.equal(s.read().finished,true);
+   for(let i=0;i<count-1;i++)s.post(i,{action:'rematch',round:1,ready:true});
+   assert.equal(s.read().finished,true);
+   const next=s.post(count-1,{action:'rematch',round:1,ready:true}).body;
+   assert.equal(next.round,2);assert.equal(next.players.length,count);assert.equal(next.mode,'time');assert.equal(next.duration,options.duration);
+   assert.equal(next.ranked,false);assert.deepEqual(next.players.map(p=>p.team),before.players.map(p=>p.team));
+   assert.ok(next.players.every(p=>JSON.stringify(p.game)===JSON.stringify(next.players[0].game)));
+   assert.equal(s.post(0,{action:'start',round:1}).status,409);
+   s.advance(5000+options.duration*1000);assert.equal(s.read().finished,true);assert.equal(s.read().endReason,'time');
+  }finally{s.db.close()}
+ }
+});
+
+test('leaving after a result cancels readiness; returning via the same code can rejoin rematch',()=>{
+ const s=setup();try{
+  s.finish();s.post(0,{action:'rematch',round:1,ready:true});
+  s.post(0,{action:'resign',round:1});s.post(1,{action:'rematch',round:1,ready:true});
+  const waiting=s.read();assert.equal(waiting.finished,true);assert.equal(waiting.players[0].left,true);assert.equal(waiting.players[0].rematchReady,false);
+  assert.equal(waiting.endReason,'target');assert.equal(waiting.winner,'you');
+  assert.equal(s.post(0,{action:'rematch',round:1,ready:true}).status,409);
+  const back=s.post(0,{action:'join'}).body;assert.equal(back.players[0].left,undefined);assert.equal(back.players[0].rematchReady,undefined);
+  assert.equal(s.post(0,{action:'rematch',round:1,ready:true}).body.round,2);
+ }finally{s.db.close()}
+});
+
+test('coop rematch keeps pair record, alternates first player and rejects old pointer packets',()=>{
+ const s=setup({coop:true});try{
+  s.edit(room=>{for(const p of room.players){p.game.score=1234;p.game.pieces=[0,0,0];}});
+  const point={action:'pointer',round:1,active:true,revision:0,pointerSeq:1,slot:0,pointerX:.5,pointerY:1,figureX:.4,figureY:.5};
+  assert.equal(s.post(0,point).status,200);
+  s.post(1,{action:'resign',round:1});assert.equal(s.read().coopBest,1234);
+  s.post(1,{action:'join'});s.post(0,{action:'rematch',round:1,ready:true});s.post(1,{action:'rematch',round:1,ready:true});
+  const next=s.read();assert.equal(next.mode,'endless');assert.equal(next.coopBest,1234);assert.equal(next.nextPlayer,1);assert.equal(next.myTurn,false);
+  assert.deepEqual(next.players[0].game,next.players[1].game);assert.equal(next.players[0].game.adaptive,true);
+  assert.equal(s.post(1,{action:'pointer-read'}).body.pointer,null);
+  s.advance(5000);
+  assert.equal(s.post(0,{...point,pointerSeq:99}).status,409);
+  assert.equal(s.post(1,{...point,round:2}).status,200);
+  assert.equal(s.post(1,{...point,active:false,pointerSeq:100}).status,409);
+  assert.equal(s.post(0,{action:'pointer-read'}).body.pointer.round,2);
+  assert.equal(s.post(1,{action:'move',round:2,revision:0,slot:0,x:0,y:0,score:0}).status,200);
+  assert.equal(s.read().myTurn,true);assert.equal(s.read().coopBest,1234);
+ }finally{s.db.close()}
+});
+
+test('rematching an old room renews its lifetime without deleting the room or record',()=>{
+ const s=setup();try{
+  s.finish();s.advance(86300000);s.post(0,{action:'rematch',round:1,ready:true});s.post(1,{action:'rematch',round:1,ready:true});
+  s.advance(120000);assert.equal(s.read().round,2);assert.equal(s.read().finished,false);
+ }finally{s.db.close()}
+});

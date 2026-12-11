@@ -1,5 +1,5 @@
 import {move,type Game} from './game.ts';
-export type QueuedMove={slot:number;x:number;y:number;score:number;revision?:number;after:Game};
+export type QueuedMove={round?:number;slot:number;x:number;y:number;score:number;revision?:number;after:Game};
 // One in-flight move. A failed response is reconciled before any retry.
 export class MoveQueue<T>{
  pending:QueuedMove[]=[];running=false;cancelled=false;

@@ -80,7 +80,16 @@ test('coop hints identify a real tray shape without changing shared score, board
   assert.deepEqual(result.body.players.map(p=>p.game),before.players.map(p=>p.game));
   assert.equal(s.db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,stored);
   assert.ok(!JSON.stringify(hint).includes(ids[1]));
-  s.advance(4001);assert.equal(s.read(0,code).signals.length,1);
+  assert.equal(result.body.signals[0].actor,1);
+  s.advance(3001);assert.equal(s.read(0,code).signals.length,0);
+ }finally{s.db.close()}
+});
+test('several coop players can show simultaneous hints to themselves and partners',()=>{
+ const s=setup();try{
+  const {code,signal}=coop(s);assert.equal(s.post(2,{action:'join',code}).status,200);
+  assert.equal(signal(1).status,200);assert.equal(signal(2,{slot:1,x:1,y:1}).status,200);
+  for(const viewer of [0,1,2])assert.deepEqual(s.read(viewer,code).signals.filter(h=>h.kind==='placement').map(h=>h.actor),[1,2]);
+  s.advance(3001);assert.deepEqual(s.read(0,code).signals,[]);
  }finally{s.db.close()}
 });
 test('coop validates membership, turn, placement, round and revision',()=>{

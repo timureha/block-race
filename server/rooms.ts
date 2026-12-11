@@ -109,7 +109,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
     if(!room.coop||room.finished||room.start===null||now()<room.start||player.left||input.revision!==(room.revision??0))throw new ApiError('Поле уже изменилось или партия не идёт',409);
     if(!['nice','here','wait','placement'].includes(input.kind??''))throw new ApiError('Неизвестная подсказка');
     const code=input.code!.toUpperCase(),last=signalLast.get(code+':'+id)??-Infinity;
-    const signal:Signal={kind:input.kind!,actor:room.players.indexOf(player),round,revision:room.revision??0,expires:now()+(input.kind==='placement'?86400000:4000)};
+    const signal:Signal={kind:input.kind!,actor:room.players.indexOf(player),round,revision:room.revision??0,expires:now()+(input.kind==='placement'?3000:4000)};
     if(input.kind==='placement'){
      if(room.players[room.nextPlayer??0]?.id===id)throw new ApiError('Подсказывать место можно во время хода напарника',409);
      const {slot,x,y}=input;

@@ -3,7 +3,7 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {fresh,move,buildSequence,fits,type Game} from '../src/game.ts';
 export type Player={rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
-export type Room={round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
+export type Room={rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
 type Input={kind?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
@@ -109,7 +109,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
    }
    if(input.action==='rematch'){
     if(!player)throw new ApiError('Вы не участник',403);
-    if(!room.finished||room.players.length<2||player.left)throw new ApiError('Реванш доступен участникам после завершения партии',409);
+    if(!room.finished||room.rematchClosed||room.players.length<2||player.left)throw new ApiError('Реванш недоступен: комната закрыта или партия не завершена',409);
     if(typeof input.ready!=='boolean')throw new ApiError('Укажи готовность к реваншу');
     player.rematchReady=input.ready;
     if(room.players.every(p=>p.rematchReady&&!p.left)){
@@ -118,7 +118,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
      const game=fresh(room.seed,!!room.coop,room.sequence);
      room.round=round+1;room.start=now()+5000;room.end=null;room.finished=false;room.winner=null;
      room.nextPlayer=room.coop?round%room.players.length:0;room.revision=0;
-     delete room.endReason;delete room.endedBy;delete room.winnerTeam;delete room.lastMove;
+     delete room.rematchClosed;delete room.endReason;delete room.endedBy;delete room.winnerTeam;delete room.lastMove;
      delete room.rated;delete room.ratingDeltas;delete room.ratingAfter;
      room.players.forEach(p=>{p.game=structuredClone(game);delete p.withdrawn;delete p.left;delete p.rematchReady;});
      pointers.delete(input.code!.toUpperCase());signals.delete(input.code!.toUpperCase());
@@ -155,7 +155,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
     if((!room.race&&!room.teamBattle)||room.players[0]?.id!==id)throw new ApiError('Запустить гонку может только создатель',403);
     if(room.finished||room.start!==null||room.players.length<2)throw new ApiError('Для старта нужны от 2 до 10 игроков',409);if(room.teamBattle&&room.players.filter(p=>p.team===0).length!==room.players.filter(p=>p.team===1).length)throw new ApiError('Для старта в командах должно быть поровну игроков',409);room.start=now()+5000;
    }else if(input.action==='resign'){
-    if(!player)throw new ApiError('Вы не участник',403);player.left=true;player.rematchReady=false;if(!room.finished){const leftName=player.name;if(room.coop){room.endedBy=leftName;room.revision=(room.revision??0)+1;if(room.players.filter(p=>!p.left).length<2){room.endReason='player_left';room.finished=true;room.end=now();room.winner=null;}else if(room.players[room.nextPlayer??0]?.id===id){room.nextPlayer=nextActive(room,room.nextPlayer??0);}}else if(room.race||room.teamBattle){if(room.start===null){room.players=room.players.filter(p=>p.id!==id);if(!room.players.length){finish(room,'cancelled');room.endedBy=leftName;}}else{player.withdrawn=true;player.game.over=true;if(room.players.every(p=>p.game.over)){finish(room,'player_left');room.endedBy=leftName;}}}else{room.endReason=room.start===null?'cancelled':'player_left';room.endedBy=leftName;room.finished=true;room.end=now();room.winner=room.players.find(p=>p.id!==id)?.id??null;}}
+    if(!player)throw new ApiError('Вы не участник',403);player.left=true;player.rematchReady=false;if(room.finished)room.rematchClosed=true;if(!room.finished){const leftName=player.name;if(room.coop){room.endedBy=leftName;room.revision=(room.revision??0)+1;if(room.players.filter(p=>!p.left).length<2){room.endReason='player_left';room.finished=true;room.end=now();room.winner=null;}else if(room.players[room.nextPlayer??0]?.id===id){room.nextPlayer=nextActive(room,room.nextPlayer??0);}}else if(room.race||room.teamBattle){if(room.start===null){room.players=room.players.filter(p=>p.id!==id);if(!room.players.length){finish(room,'cancelled');room.endedBy=leftName;}}else{player.withdrawn=true;player.game.over=true;if(room.players.every(p=>p.game.over)){finish(room,'player_left');room.endedBy=leftName;}}}else{room.endReason=room.start===null?'cancelled':'player_left';room.endedBy=leftName;room.finished=true;room.end=now();room.winner=room.players.find(p=>p.id!==id)?.id??null;}}
    }else if(input.action==='move'){
     if(!player)throw new ApiError('Вы не участник',403);
     if(player.withdrawn||player.game.over||room.finished||room.start===null||now()<room.start)throw new ApiError('Матч ещё не начался или уже завершён',409);

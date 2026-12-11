@@ -77,15 +77,15 @@ test('race and team rematches require the whole room and preserve teams and time
  }
 });
 
-test('leaving after a result cancels readiness; returning via the same code can rejoin rematch',()=>{
+test('leaving after a result closes rematch for the other player',()=>{
  const s=setup();try{
   s.finish();s.post(0,{action:'rematch',round:1,ready:true});
-  s.post(0,{action:'resign',round:1});s.post(1,{action:'rematch',round:1,ready:true});
+  s.post(0,{action:'resign',round:1});assert.equal(s.post(1,{action:'rematch',round:1,ready:true}).status,409);
   const waiting=s.read();assert.equal(waiting.finished,true);assert.equal(waiting.players[0].left,true);assert.equal(waiting.players[0].rematchReady,false);
-  assert.equal(waiting.endReason,'target');assert.equal(waiting.winner,'you');
+  assert.equal(waiting.endReason,'target');assert.equal(waiting.winner,'you');assert.equal(waiting.rematchClosed,true);
   assert.equal(s.post(0,{action:'rematch',round:1,ready:true}).status,409);
   const back=s.post(0,{action:'join'}).body;assert.equal(back.players[0].left,undefined);assert.equal(back.players[0].rematchReady,undefined);
-  assert.equal(s.post(0,{action:'rematch',round:1,ready:true}).body.round,2);
+  assert.equal(s.post(0,{action:'rematch',round:1,ready:true}).status,409);
  }finally{s.db.close()}
 });
 
@@ -114,4 +114,8 @@ test('rematching an old room renews its lifetime without deleting the room or re
   s.finish();s.advance(86300000);s.post(0,{action:'rematch',round:1,ready:true});s.post(1,{action:'rematch',round:1,ready:true});
   s.advance(120000);assert.equal(s.read().round,2);assert.equal(s.read().finished,false);
  }finally{s.db.close()}
+});
+
+test('declining a rematch closes the room for the remaining player',()=>{
+ const game=setup();try{game.finish();assert.equal(game.post(0,{action:'rematch',round:1,ready:true}).status,200);assert.equal(game.post(1,{action:'resign',round:1}).status,200);const other=game.read(0);assert.equal(other.rematchClosed,true);assert.equal(other.players[1].left,true);assert.equal(game.post(0,{action:'rematch',round:1,ready:true}).status,409);}finally{game.db.close()}
 });

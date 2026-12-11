@@ -30,6 +30,16 @@ export class GameAudio {
  setEnabled(enabled:boolean){this.enabled=enabled;if(!enabled)this.stop();}
  unlock(){if(this.enabled&&!this.disposed&&this.context.state!=='running'&&this.context.state!=='closed')void this.context.resume().catch(()=>{});}
  play(name:SoundName){void this.start(name);}
+ beep(final=false){
+  if(!this.enabled||this.disposed)return;
+  if(this.context.state!=='running'){void this.context.resume().catch(()=>{});return;}
+  const start=this.context.currentTime,osc=this.context.createOscillator(),gain=this.context.createGain();
+  osc.type='sine';osc.frequency.setValueAtTime(final?1040:760,start);
+  gain.gain.setValueAtTime(0.0001,start);gain.gain.exponentialRampToValueAtTime(0.16,start+0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001,start+(final?0.18:0.105));
+  osc.connect(gain);gain.connect(this.context.destination);
+  osc.onended=()=>{osc.disconnect();gain.disconnect()};osc.start(start);osc.stop(start+(final?0.19:0.115));
+ }
  private warn(message:string){if(!this.disposed&&message!==this.reported){this.reported=message;this.notify(message)}}
  private async start(name:SoundName){
   if(!this.enabled||this.disposed)return;

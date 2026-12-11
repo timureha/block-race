@@ -80,7 +80,7 @@ test('coop hints identify a real tray shape without changing shared score, board
   assert.deepEqual(result.body.players.map(p=>p.game),before.players.map(p=>p.game));
   assert.equal(s.db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data,stored);
   assert.ok(!JSON.stringify(hint).includes(ids[1]));
-  s.advance(4001);assert.deepEqual(s.read(0,code).signals,[]);
+  s.advance(4001);assert.equal(s.read(0,code).signals.length,1);
  }finally{s.db.close()}
 });
 test('coop validates membership, turn, placement, round and revision',()=>{

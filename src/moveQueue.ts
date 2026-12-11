@@ -7,6 +7,7 @@ export class MoveQueue<T>{
  options:{send:(m:QueuedMove)=>Promise<T>;read:()=>Promise<T>;game:(r:T)=>Game;accept:(r:T,optimistic:Game|null)=>void;error:()=>void;wait:()=>Promise<void>};
  enqueue(m:QueuedMove){this.pending.push(m);void this.drain()}
  cancel(){this.cancelled=true;this.pending=[]}
+ async whenIdle(){while(this.running||this.pending.length)await new Promise<void>(resolve=>setTimeout(resolve,25))}
  async drain(){if(this.running||this.cancelled)return;this.running=true;
  try{while(this.pending.length&&!this.cancelled){const current=this.pending[0];let result:T;
  try{result=await this.options.send(current)}catch(error){

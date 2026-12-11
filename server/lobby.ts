@@ -34,7 +34,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   if(p.room){const result=roomApi('GET',id,{code:p.room});if(result.status===200&&'finished' in result.body&&!result.body.finished)return true;p.room=undefined;}
   return !p.available;
  }
- function waitingRoom(code:string,id:string){const result=roomApi('GET',id,{code});if(result.status!==200||!('isHost' in result.body))return null;const room=result.body;return !room.finished&&(room.start===null||room.coop&&(room.revision??0)===0)&&room.isHost&&room.players.length<((room.race||room.teamBattle||room.coop)?10:2)?room:null;}
+ function waitingRoom(code:string,id:string){const result=roomApi('GET',id,{code});if(result.status!==200||!('isHost' in result.body))return null;const room=result.body;return !room.finished&&!room.dailyDate&&room.start===null&&room.isHost&&room.players.length<((room.race||room.teamBattle||room.coop)?10:2)?room:null;}
  function allowedOutgoing(i:Invite){return !!i.room&&!!waitingRoom(i.room,i.from);}
  function clean(){
   for(const [id,q] of searches)if(now()-q.seen>12000)searches.delete(id);

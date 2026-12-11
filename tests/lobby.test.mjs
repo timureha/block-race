@@ -116,7 +116,7 @@ test('nonhosts cannot invite into rooms and race start invalidates pending invit
   const code=s.rooms('POST',a,{action:'create',race:true}).body.code;s.rooms('POST',c,{action:'join',code});
   s.beat(a,'Алиса',false,code);s.beat(c,'Саша',false,code);
   assert.equal(s.call(c,{action:'invite',to:s.bkey,room:code}).status,409);
-  const i=s.call(a,{action:'invite',to:s.bkey,room:code}).body.invitations[0];s.rooms('POST',a,{action:'start',code});
+  const i=s.call(a,{action:'invite',to:s.bkey,room:code}).body.invitations[0];s.rooms('POST',a,{action:'ready',code,ready:true});s.rooms('POST',c,{action:'ready',code,ready:true});
   assert.equal(s.call(b,{action:'accept',invite:i.id}).status,409);
   assert.equal(s.rooms('GET',a,{code}).body.players.length,2);
  }finally{s.db.close()}

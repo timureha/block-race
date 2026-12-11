@@ -7,7 +7,7 @@ function setup(options={},count=2){
  const db=new DatabaseSync(':memory:');let time=10000;let api=createRoomService(db,()=>time);
  const {code}=api('POST',ids[0],{action:'create',name:'Игрок 1',...options}).body;
  for(let i=1;i<count;i++)assert.equal(api('POST',ids[i],{action:'join',code,name:'Игрок '+(i+1)}).status,200);
- if(options.race||options.teamBattle)assert.equal(api('POST',ids[0],{action:'start',code}).status,200);
+ if(options.race||options.teamBattle||options.coop)for(let i=0;i<count;i++)assert.equal(api('POST',ids[i],{action:'ready',code,ready:true}).status,200);
  time+=5000;
  const post=(i,body)=>api('POST',ids[i],{code,...body});
  const read=(i=0)=>api('GET',ids[i],{code}).body;

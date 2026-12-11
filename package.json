@@ -10,7 +10,7 @@
     "dev": "node server/index.ts --dev",
     "build": "tsc --noEmit && vite build",
     "start": "node server/index.ts",
-    "test": "node --test tests/game.test.mjs tests/drag.test.mjs tests/server.test.mjs tests/queue.test.mjs tests/bot.test.mjs tests/lobby.test.mjs tests/audio.test.mjs tests/scoreAnimation.test.mjs tests/records.test.mjs tests/rematch.test.mjs tests/social.test.mjs tests/daily.test.mjs",
+    "test": "node --test tests/game.test.mjs tests/drag.test.mjs tests/server.test.mjs tests/queue.test.mjs tests/bot.test.mjs tests/lobby.test.mjs tests/audio.test.mjs tests/scoreAnimation.test.mjs tests/records.test.mjs tests/rematch.test.mjs tests/social.test.mjs tests/daily.test.mjs tests/history.test.mjs tests/botHistory.test.mjs",
     "test:online": "node tests/online.test.mjs"
   },
   "dependencies": {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createRoomService} from '../server/rooms.ts';
 const a='player-one-123456789012345',b='player-two-123456789012345',c='player-new-123456789012345';
+function readyAll(api,ids,code){let result;for(const id of ids){result=api('POST',id,{action:'ready',code,ready:true});assert.equal(result.status,200)}return result;}
 test('leaderboard includes completed ranked games only, shares tied places and hides identities',()=>{
  const db=new DatabaseSync(':memory:');try{
   const api=createRoomService(db);
@@ -97,7 +98,7 @@ test('race admits ten players, shares sequence, requires host start and never ra
   for(const id of ids.filter(id=>id!==ids[3]))assert.ok(!JSON.stringify(snapshot).includes(id));
   assert.ok(snapshot.players.every(p=>JSON.stringify(p.game)===JSON.stringify(snapshot.players[0].game)));
   assert.equal(api('POST',ids[1],{action:'start',code}).status,403);
-  assert.equal(api('POST',ids[0],{action:'start',code}).body.start,15000);
+  assert.equal(readyAll(api,ids.slice(0,10),code).body.start,15000);
   assert.equal(api('POST',ids[0],{action:'start',code}).status,409);
   assert.equal(api('POST',ids[1],{action:'move',code,slot:0,x:0,y:0,score:0}).status,409);
   now=15000;const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
@@ -112,7 +113,7 @@ test('race admits ten players, shares sequence, requires host start and never ra
 test('timed race ranks all players at deadline including ties and rejects late moves',()=>{
  for(const duration of [30,60,120]){const db=new DatabaseSync(':memory:');try{
   let now=10000;const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',race:true,mode:'time',duration}).body.code;
-  api('POST',b,{action:'join',code});api('POST',c,{action:'join',code});api('POST',a,{action:'start',code});
+  api('POST',b,{action:'join',code});api('POST',c,{action:'join',code});readyAll(api,[a,b,c],code);
   const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
   raw.players.forEach((p,i)=>p.game.score=i===0?100:300);db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(raw),code);
   now=15000+duration*1000-1;assert.equal(api('GET',a,{code}).body.finished,false);now++;
@@ -124,7 +125,7 @@ test('race transfers waiting host, prevents late entrants and lets others contin
  const db=new DatabaseSync(':memory:');try{
   let now=10000;const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',race:true}).body.code;
   api('POST',b,{action:'join',code});api('POST',c,{action:'join',code});api('POST',a,{action:'resign',code});
-  assert.equal(api('GET',b,{code}).body.isHost,true);api('POST',b,{action:'start',code});
+  assert.equal(api('GET',b,{code}).body.isHost,true);readyAll(api,[b,c],code);
   assert.equal(api('POST',a,{action:'join',code}).status,409);now=15000;
   const left=api('POST',b,{action:'resign',code}).body;assert.equal(left.finished,false);assert.equal(left.players[0].withdrawn,true);
   assert.equal(api('POST',b,{action:'move',code,slot:0,x:0,y:0,score:0}).status,409);
@@ -146,7 +147,7 @@ test('team score goal uses sum of teammates and returns win to each teammate onl
   assert.deepEqual(before.players.map(p=>p.team),[0,1,0,1]);assert.equal(new Set(before.players.map(p=>p.id)).size,4);
   for(const id of ids.slice(1))assert.ok(!JSON.stringify(before).includes(id));
   assert.ok(before.players.every(p=>JSON.stringify(p.game)===JSON.stringify(before.players[0].game)));
-  api('POST',ids[0],{action:'start',code});s.advance(5000);s.setScores([499,800,500,0]);
+  readyAll(api,ids.slice(0,4),code);s.advance(5000);s.setScores([499,800,500,0]);
   const end=api('POST',ids[0],{action:'move',code,slot:0,x:0,y:0,score:499}).body;
   assert.equal(end.finished,true);assert.deepEqual(end.teamScores,[1000,800]);assert.equal(end.winnerTeam,0);
   assert.equal(end.winner,'you');assert.equal(api('GET',ids[2],{code}).body.winner,'you');assert.equal(api('GET',ids[1],{code}).body.winner,'opponent');
@@ -156,7 +157,7 @@ test('team score goal uses sum of teammates and returns win to each teammate onl
 });
 test('timed team battle ignores score goal and compares team totals including draws at deadline',()=>{
  for(const duration of [30,60,120])for(const tie of [false,true]){const s=teamSetup('time',duration);try{
-  const {api,ids,code}=s;api('POST',ids[0],{action:'start',code});s.advance(5000);s.setScores([1200,1500,500,tie?201:0]);
+  const {api,ids,code}=s;readyAll(api,ids.slice(0,4),code);s.advance(5000);s.setScores([1200,1500,500,tie?201:0]);
   const move=api('POST',ids[0],{action:'move',code,slot:0,x:0,y:0,score:1200});assert.equal(move.body.finished,false);
   s.advance(duration*1000);assert.equal(api('POST',ids[1],{action:'move',code,slot:0,x:0,y:0,score:1500}).status,409);
   const end=api('GET',ids[0],{code}).body;assert.equal(end.finished,true);assert.equal(end.winnerTeam,tie?null:0);assert.equal(end.winner,tie?null:'you');
@@ -174,13 +175,13 @@ test('team selection requires membership, equal sides at start and at most five 
   assert.equal(api('POST',ids[1],{action:'team',code,team:0}).status,409);
   assert.equal(api('POST',ids[10],{action:'join',code}).status,409);
   assert.equal(api('POST',ids[1],{action:'start',code}).status,403);
-  assert.equal(api('POST',ids[0],{action:'start',code}).status,200);
+  assert.equal(readyAll(api,ids.slice(0,10),code).status,200);
   assert.equal(api('POST',ids[0],{action:'team',code,team:1}).status,409);
  }finally{s.db.close()}
 });
 test('team withdrawal preserves earned points, allows remaining players and ends when all stop',()=>{
  const s=teamSetup();try{
-  const {api,ids,code}=s;api('POST',ids[0],{action:'start',code});s.advance(5000);s.setScores([500,200,100,100]);
+  const {api,ids,code}=s;readyAll(api,ids.slice(0,4),code);s.advance(5000);s.setScores([500,200,100,100]);
   const left=api('POST',ids[0],{action:'resign',code}).body;assert.equal(left.finished,false);assert.deepEqual(left.teamScores,[600,300]);
   assert.equal(api('POST',ids[0],{action:'move',code,slot:0,x:0,y:0,score:500}).status,409);
   assert.equal(api('POST',ids[2],{action:'move',code,slot:0,x:0,y:0,score:100}).status,200);
@@ -195,6 +196,7 @@ test('cooperative room enforces alternating moves, one shared tray, endless scor
   assert.equal(created.coop,true);assert.equal(created.mode,'endless');assert.equal(created.ranked,false);assert.equal(created.teamBattle,false);assert.equal(created.race,false);assert.equal(created.sequence,undefined);
   const joined=api('POST',b,{action:'join',code}).body;assert.deepEqual(joined.players[0].game,joined.players[1].game);assert.equal(joined.myTurn,false);
   assert.equal(api('POST',c,{action:'join',code}).status,200);assert.equal(api('GET',c,{code}).status,200);
+  readyAll(api,[a,b,c],code);
   assert.equal(api('POST',a,{action:'move',code,slot:0,x:0,y:0,score:0,revision:0}).status,409);
   now=15000;
   const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);for(const p of raw.players){p.game.pieces=[0,0,0];p.game.score=10000;}
@@ -216,7 +218,7 @@ test('cooperative room enforces alternating moves, one shared tray, endless scor
 });
 test('cooperative game shares streak, ends for both when blocked and never awards rating',()=>{
  const db=new DatabaseSync(':memory:');let now=10000;try{
-  const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',coop:true}).body.code;api('POST',b,{action:'join',code});now=15000;
+  const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',coop:true}).body.code;api('POST',b,{action:'join',code});readyAll(api,[a,b],code);now=15000;
   const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data),game=raw.players[0].game;
   game.board.fill(0);for(let y=0;y<2;y++)for(let x=0;x<7;x++)game.board[y*8+x]=1;game.board[63]=1;game.pieces=[0,0,0];raw.players[1].game=game;
   db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(raw),code);
@@ -233,13 +235,13 @@ test('cooperative game shares streak, ends for both when blocked and never award
 });
 test('explicit cooperative exit ends the shared session without a winner',()=>{
  const db=new DatabaseSync(':memory:');try{const api=createRoomService(db),code=api('POST',a,{action:'create',coop:true}).body.code;
- api('POST',b,{action:'join',code});const end=api('POST',b,{action:'resign',code}).body;assert.equal(end.finished,true);assert.equal(end.winner,null);assert.equal(api('GET',a,{code}).body.finished,true);
+ api('POST',b,{action:'join',code});readyAll(api,[a,b],code);const end=api('POST',b,{action:'resign',code}).body;assert.equal(end.finished,true);assert.equal(end.winner,null);assert.equal(api('GET',a,{code}).body.finished,true);
  }finally{db.close()}
 });
 
 function coopSetup(){
  const db=new DatabaseSync(':memory:');let now=10000;const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',coop:true,name:'Алиса'}).body.code;
- api('POST',b,{action:'join',code,name:'Борис'});now=15000;
+ api('POST',b,{action:'join',code,name:'Борис'});readyAll(api,[a,b],code);now=15000;
  return {db,api,code,advance(ms){now+=ms},setScore(score){const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);for(const p of raw.players){p.game.score=score;p.game.pieces=[0,0,0]}db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(raw),code)}};
 }
 test('coop record belongs to pair, survives new rooms and restart, and never decreases',()=>{
@@ -250,8 +252,9 @@ test('coop record belongs to pair, survives new rooms and restart, and never dec
   assert.equal(api('POST',b,{action:'resign',code}).body.coopBest,501);
   const next=api('POST',b,{action:'create',coop:true}).body.code;api('POST',a,{action:'join',code:next});
   assert.equal(api('GET',a,{code:next}).body.coopBest,501);api('POST',a,{action:'resign',code:next});
-  const restarted=createRoomService(db,()=>15000);assert.equal(restarted('GET',b,{code:next}).body.coopBest,501);
-  db.prepare('DELETE FROM rooms WHERE code=?').run(code);assert.equal(api('GET',a,{code:next}).body.coopBest,501);
+  const restarted=createRoomService(db,()=>15000);assert.equal(restarted('GET',b,{code:next}).body.coopBest,0);
+  db.prepare('DELETE FROM rooms WHERE code=?').run(code);assert.equal(api('GET',b,{code:next}).body.coopBest,0);
+  const reunion=api('POST',a,{action:'create',coop:true}).body.code;api('POST',b,{action:'join',code:reunion});assert.equal(api('GET',a,{code:reunion}).body.coopBest,501);
   const another=api('POST',a,{action:'create',coop:true}).body.code;api('POST',c,{action:'join',code:another});
   assert.equal(api('GET',a,{code:another}).body.coopBest,0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM coop_records').get().n,2);
@@ -291,13 +294,14 @@ test('cooperative and duel exits explain who left; completion reason stays final
  for(const coop of [false,true]){const db=new DatabaseSync(':memory:');try{
   const api=createRoomService(db),code=api('POST',a,{action:'create',coop,name:'Алиса'}).body.code;
   api('POST',b,{action:'join',code,name:'Борис'});
+  if(coop)readyAll(api,[a,b],code);
   const end=api('POST',b,{action:'resign',code}).body;assert.equal(end.endReason,'player_left');assert.equal(end.endedBy,'Борис');
   assert.equal(api('POST',a,{action:'resign',code}).body.endedBy,'Борис');assert.equal(api('GET',a,{code}).body.endReason,'player_left');
  }finally{db.close()}}
 });
 test('timed, target and cancelled matches explain their endings',()=>{
- const s=teamSetup('time',30);try{const {api,ids,code}=s;api('POST',ids[0],{action:'start',code});s.advance(35000);assert.equal(api('GET',ids[0],{code}).body.endReason,'time');}finally{s.db.close()}
- const t=teamSetup();try{const {api,ids,code}=t;api('POST',ids[0],{action:'start',code});t.advance(5000);t.setScores([499,0,500,0]);assert.equal(api('POST',ids[0],{action:'move',code,slot:0,x:0,y:0,score:499}).body.endReason,'target');}finally{t.db.close()}
+ const s=teamSetup('time',30);try{const {api,ids,code}=s;readyAll(api,ids.slice(0,4),code);s.advance(35000);assert.equal(api('GET',ids[0],{code}).body.endReason,'time');}finally{s.db.close()}
+ const t=teamSetup();try{const {api,ids,code}=t;readyAll(api,ids.slice(0,4),code);t.advance(5000);t.setScores([499,0,500,0]);assert.equal(api('POST',ids[0],{action:'move',code,slot:0,x:0,y:0,score:499}).body.endReason,'target');}finally{t.db.close()}
  const db=new DatabaseSync(':memory:');try{const api=createRoomService(db),code=api('POST',a,{action:'create',race:true,name:'Алиса'}).body.code;const end=api('POST',a,{action:'resign',code}).body;assert.equal(end.endReason,'cancelled');assert.equal(end.endedBy,'Алиса');}finally{db.close()}
 });
 

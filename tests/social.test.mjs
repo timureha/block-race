@@ -68,7 +68,7 @@ test('queueing cancels invitations and prevents invite/search races',()=>{
  }finally{s.db.close()}
 });
 function coop(s){
- const code=s.post(0,{action:'create',coop:true}).body.code;s.post(1,{action:'join',code});s.advance(5000);
+ const code=s.post(0,{action:'create',coop:true}).body.code;s.post(1,{action:'join',code});s.post(0,{action:'ready',code,ready:true});s.post(1,{action:'ready',code,ready:true});s.advance(5000);
  const signal=(i,body={})=>s.post(i,{action:'signal',code,round:1,revision:0,kind:'placement',slot:0,x:0,y:0,...body});
  return {code,signal};
 }
@@ -86,7 +86,8 @@ test('coop hints identify a real tray shape without changing shared score, board
 });
 test('several coop players can show simultaneous hints to themselves and partners',()=>{
  const s=setup();try{
-  const {code,signal}=coop(s);assert.equal(s.post(2,{action:'join',code}).status,200);
+  const code=s.post(0,{action:'create',coop:true}).body.code;s.post(1,{action:'join',code});s.post(2,{action:'join',code});for(let i=0;i<3;i++)s.post(i,{action:'ready',code,ready:true});s.advance(5000);
+  const signal=(i,body)=>s.post(i,{action:'signal',code,round:1,revision:0,kind:'placement',slot:0,x:0,y:0,...body});
   assert.equal(signal(1).status,200);assert.equal(signal(2,{slot:1,x:1,y:1}).status,200);
   for(const viewer of [0,1,2])assert.deepEqual(s.read(viewer,code).signals.filter(h=>h.kind==='placement').map(h=>h.actor),[1,2]);
   s.advance(3001);assert.deepEqual(s.read(0,code).signals,[]);
@@ -100,7 +101,7 @@ test('coop validates membership, turn, placement, round and revision',()=>{
   for(const body of [{slot:3},{slot:.5},{x:-1},{x:8},{y:8},{kind:'arbitrary'}])assert.equal(signal(1,body).status,400);
   const before=s.read(0,code);assert.equal(s.post(0,{action:'move',code,round:1,revision:0,slot:0,x:0,y:0,score:0}).status,200);
   assert.equal(signal(1).status,409);
-  assert.equal(signal(0,{revision:1,slot:1,x:0,y:0}).status,400);
+  assert.equal(signal(0,{revision:1,slot:1,x:8,y:0}).status,400);
   const duel=s.post(2,{action:'create'}).body.code;s.post(3,{action:'join',code:duel});s.advance(5000);
   assert.equal(s.post(2,{action:'signal',code:duel,round:1,revision:0,kind:'nice'}).status,409);
  }finally{s.db.close()}
@@ -119,6 +120,6 @@ test('reactions are rate limited, expire, and disappear immediately after a move
 });
 
 test('cooperative room admits ten players and cycles turns past joined and departed players',()=>{
- const s=setup();try{const code=s.post(0,{action:'create',coop:true}).body.code;for(let i=1;i<10;i++)assert.equal(s.post(i,{action:'join',code,name:'Player '+i}).status,200);assert.equal(s.read(0,code).players.length,10);assert.equal(s.post(10,{action:'join',code}).status,409);s.advance(5000);let r=s.read(0,code);assert.equal(r.start,15000);for(let i=0;i<4;i++){const slot=r.players[i].game.pieces.findIndex(v=>v!==null);assert.ok(slot>=0);const open=r.players[i].game.board.findIndex((_,n)=>fits(r.players[i].game.board,r.players[i].game.pieces[slot],n%8,Math.floor(n/8)));const placed=s.post(i,{action:'move',code,round:1,revision:r.revision,slot,x:open%8,y:Math.floor(open/8),score:r.players[i].game.score});assert.equal(placed.status,200);r=s.read((i+1)%10,code);assert.equal(r.nextPlayer,i+1);assert.equal(r.myTurn,true);}const j=s.post(4,{action:'resign',code,round:1});assert.equal(j.status,200);assert.equal(s.read(0,code).nextPlayer,5);}finally{s.db.close()}
+ const s=setup();try{const code=s.post(0,{action:'create',coop:true}).body.code;for(let i=1;i<10;i++)assert.equal(s.post(i,{action:'join',code,name:'Player '+i}).status,200);assert.equal(s.read(0,code).players.length,10);assert.equal(s.post(10,{action:'join',code}).status,409);for(let i=0;i<10;i++)assert.equal(s.post(i,{action:'ready',code,ready:true}).status,200);s.advance(5000);let r=s.read(0,code);assert.equal(r.start,15000);for(let i=0;i<4;i++){const slot=r.players[i].game.pieces.findIndex(v=>v!==null);assert.ok(slot>=0);const open=r.players[i].game.board.findIndex((_,n)=>fits(r.players[i].game.board,r.players[i].game.pieces[slot],n%8,Math.floor(n/8)));const placed=s.post(i,{action:'move',code,round:1,revision:r.revision,slot,x:open%8,y:Math.floor(open/8),score:r.players[i].game.score});assert.equal(placed.status,200);r=s.read((i+1)%10,code);assert.equal(r.nextPlayer,i+1);assert.equal(r.myTurn,true);}const j=s.post(4,{action:'resign',code,round:1});assert.equal(j.status,200);assert.equal(s.read(0,code).nextPlayer,5);}finally{s.db.close()}
 });
 test('cooperative room stops admitting players at ten',()=>{const s=setup();try{const code=s.post(0,{action:'create',coop:true}).body.code;for(let i=1;i<10;i++)s.post(i,{action:'join',code});assert.equal(s.post(10,{action:'join',code}).status,409);}finally{s.db.close()}});

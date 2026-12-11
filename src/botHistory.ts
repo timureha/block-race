@@ -1,0 +1,3 @@
+export type BotRecord={key:string;ended:number;difficulty:string;score:number;botScore:number;result:'win'|'loss'|'draw'};
+export function readBotHistory(raw:string|null):BotRecord[]{try{const data=JSON.parse(raw??'[]');if(!Array.isArray(data))return [];return data.filter((item):item is BotRecord=>item&&typeof item.key==='string'&&Number.isSafeInteger(item.ended)&&Number.isSafeInteger(item.score)&&Number.isSafeInteger(item.botScore)&&['win','loss','draw'].includes(item.result)&&typeof item.difficulty==='string').slice(0,50)}catch{return []}}
+export function addBotHistory(list:BotRecord[],entry:BotRecord){if(list.some(item=>item.key===entry.key))return list;return [entry,...list].sort((a,b)=>b.ended-a.ended).slice(0,50)}

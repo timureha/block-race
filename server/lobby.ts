@@ -9,6 +9,26 @@ const ONLINE_TTL=30000,INVITE_TTL=60000;
 // Presence is intentionally ephemeral; durable rooms and rating remain in SQLite.
 export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,now=()=>Date.now()){
  const people=new Map<string,Presence>(),invites=new Map<string,Invite>();
+ const searches=new Map<string,{since:number;seen:number;ranked:boolean;rating:number}>(),matches=new Map<string,string>();
+ const range=(since:number)=>Math.min(1000,100+Math.floor((now()-since)/15000)*100);
+ function cancelInvites(id:string){for(const i of invites.values())if(i.status==='pending'&&(i.from===id||i.to===id))i.status='cancelled';}
+ function matchPlayers(){
+  for(const [id,q] of searches){const p=people.get(id);if(!p||now()-q.seen>12000||active(p,id))searches.delete(id);}
+  while(searches.size>1){
+   const entries=[...searches];let pair:[string,string]|undefined,best=Infinity,oldest=Infinity;
+   for(let i=0;i<entries.length;i++)for(let j=i+1;j<entries.length;j++){
+    const [a,qa]=entries[i],[b,qb]=entries[j],gap=Math.abs(qa.rating-qb.rating),since=Math.min(qa.since,qb.since);
+    if(qa.ranked!==qb.ranked||gap>Math.min(range(qa.since),range(qb.since)))continue;
+    if(gap<best||gap===best&&since<oldest){pair=[a,b];best=gap;oldest=since;}
+   }
+   if(!pair)return;const [id,other]=pair,q=searches.get(id)!,p=people.get(id)!,peer=people.get(other)!;
+   const made=roomApi('POST',id,{action:'create',name:p.name,ranked:q.ranked,mode:'time',duration:60});
+   if(made.status!==200||!('code' in made.body))return;
+   const code=made.body.code as string,joined=roomApi('POST',other,{action:'join',code,name:peer.name});
+   if(joined.status!==200){roomApi('POST',id,{action:'resign',code});return;}
+   for(const who of [id,other]){searches.delete(who);matches.set(who,code);cancelInvites(who);people.get(who)!.room=code;}
+  }
+ }
  const fail=(status:number,error:string)=>({status,body:{error}});
  function active(p:Presence,id:string){
   if(p.room){const result=roomApi('GET',id,{code:p.room});if(result.status===200&&'finished' in result.body&&!result.body.finished)return true;p.room=undefined;}
@@ -17,6 +37,8 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
  function waitingRoom(code:string,id:string){const result=roomApi('GET',id,{code});if(result.status!==200||!('isHost' in result.body))return null;const room=result.body;return !room.finished&&room.start===null&&room.isHost&&room.players.length<((room.race||room.teamBattle)?10:2)?room:null;}
  function allowedOutgoing(i:Invite){return !!i.room&&!!waitingRoom(i.room,i.from);}
  function clean(){
+  for(const [id,q] of searches)if(now()-q.seen>12000)searches.delete(id);
+  for(const [id,code] of matches){const p=people.get(id),room=roomApi('GET',id,{code});if(!p||now()-p.seen>ONLINE_TTL*10||room.status!==200||!('finished' in room.body)||room.body.finished)matches.delete(id);}
   for(const [key,p] of people)if(now()-p.seen>ONLINE_TTL*10)people.delete(key);
   for(const [key,i] of invites){
    if(i.status==='pending'&&i.room&&!allowedOutgoing(i))i.status='cancelled';
@@ -25,7 +47,8 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   }
  }
  function snapshot(id:string){
-  return {serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,name:p.name,available:!active(p,key)})),
+  const q=searches.get(id),code=matches.get(id);
+  return {quickMatch:code?{status:'matched',code}:q?{status:'searching',since:q.since,range:range(q.since),ranked:q.ranked}:null,serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,name:p.name,available:!active(p,key)&&!searches.has(key)&&!matches.has(key)})),
    invitations:[...invites.values()].filter(i=>(i.from===id||i.to===id)&&!i.acks.has(id)).map(i=>({id:i.id,direction:i.from===id?'outgoing':'incoming',name:people.get(i.from===id?i.to:i.from)?.name??'Игрок',recipient:i.from===id?people.get(i.to)?.key:undefined,coop:i.coop,teamBattle:i.teamBattle,race:i.race,ranked:i.ranked,mode:i.mode,target:i.target,duration:i.duration,expires:i.expires,status:i.status,code:i.status==='accepted'?i.code:undefined}))};
  }
  return function handle(method:string,id:string,input:Input){
@@ -39,13 +62,25 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
     const r=roomApi('GET',id,{code:input.room});if(r.status===200&&'finished' in r.body&&!r.body.finished)p.room=input.room;
    }
    if(active(p,id))for(const i of invites.values())if(i.status==='pending'&&(i.from===id||i.to===id)&&!(i.from===id&&allowedOutgoing(i)))i.status='cancelled';
+   const q=searches.get(id);if(q)q.seen=now();matchPlayers();
    return {status:200,body:snapshot(id)};
   }
   const self=people.get(id);if(!self||now()-self.seen>=ONLINE_TTL)return fail(409,'Обнови список игроков и попробуй снова');
+  if(input.action==='search-start'||input.action==='search-cancel'||input.action==='search-ack'){
+   if(input.action==='search-cancel')searches.delete(id);
+   else if(input.action==='search-ack')matches.delete(id);
+   else if(!matches.has(id)){
+    if(active(self,id))return fail(409,'Сначала заверши текущий матч');
+    if(!searches.has(id)){const profile=roomApi('POST',id,{action:'profile'});if(!('rating' in profile.body))return fail(500,'Не удалось получить рейтинг');searches.set(id,{since:now(),seen:now(),ranked:input.ranked===true,rating:profile.body.rating});cancelInvites(id);}
+   }
+   matchPlayers();return {status:200,body:snapshot(id)};
+  }
   if(input.action==='invite'){
+   if(searches.has(id)||matches.has(id))return fail(409,'Сначала отмени быстрый поиск');
    const recipient=[...people].find(([,p])=>p.key===input.to);
    if(!recipient||now()-recipient[1].seen>=ONLINE_TTL)return fail(409,'Игрок уже не в сети');
    const [other,person]=recipient;
+   if(searches.has(other)||matches.has(other))return fail(409,'Игрок занят быстрым поиском');
    if(id===other)return fail(400,'Нельзя пригласить себя');
    const existing=typeof input.room==='string'?waitingRoom(input.room,id):null;
    if(input.room&&!existing)return fail(409,'Приглашать можно только в свою комнату до старта');
@@ -66,6 +101,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
     if(invitation.status==='pending')return fail(409,'Сначала ответь на приглашение');invitation.acks.add(id);
    }else if(input.action==='accept'){
     if(invitation.to!==id)return fail(403,'Только получатель может принять приглашение');
+    if(searches.has(id)||searches.has(invitation.from)||matches.has(id)||matches.has(invitation.from))return fail(409,'Игрок занят быстрым поиском');
     if(invitation.status==='accepted')return {status:200,body:snapshot(id)};
     if(invitation.status!=='pending')return fail(409,'Приглашение уже недействительно');
     const sender=people.get(invitation.from);

@@ -93,3 +93,20 @@ html,body{touch-action:pan-x pan-y}
 @media(max-width:390px){.compact-app .brand{font-size:clamp(16px,5vw,19px);gap:3px}.compact-app .brand-icon{width:28px;height:28px;margin-right:0}.compact-app .header-right{gap:2px}.compact-app .header-right .icon{padding:5px}.compact-app .avatar{width:30px;height:30px}.compact-app .rating-badge{gap:3px;padding:5px 6px;font-size:11px}.compact-app .rating-badge svg{width:14px;height:14px}.mode-grid{gap:8px}.mode-grid>button{gap:5px;padding:12px 9px}.mode-grid b{font-size:13px}.mode-grid small{font-size:10px}}
 @media(max-width:390px){.compact-app .mode-nav-button span,.compact-app .online-button span{display:none}.compact-app .game-nav .nav-button{min-width:0;flex-shrink:1}.compact-app .mode-nav-button{flex:0 0 auto}.compact-app .online-button{flex:0 0 auto}.compact-app .game-nav{justify-content:center;gap:7px}}
 @media(max-width:300px){.compact-app .brand-icon{display:none}}
+
+/* A figure is assembled from the same textured cells in every game view. */
+.c1{background:transparent url('/blocks/block_green.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c2{background:transparent url('/blocks/block_purple.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c3{background:transparent url('/blocks/block_yellow.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c4{background:transparent url('/blocks/block_blue.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c5{background:transparent url('/blocks/block_red.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.cell.ghost.c1{background-image:url('/blocks/block_green.png')!important}
+.cell.ghost.c2{background-image:url('/blocks/block_purple.png')!important}
+.cell.ghost.c3{background-image:url('/blocks/block_yellow.png')!important}
+.cell.ghost.c4{background-image:url('/blocks/block_blue.png')!important}
+.cell.ghost.c5{background-image:url('/blocks/block_red.png')!important}
+.cell.ghost{background-color:transparent!important;box-shadow:none;filter:brightness(1.15)}
+.cell.invalid-preview{position:relative}
+.cell.invalid-preview::after{content:'';position:absolute;inset:0;background:url('/blocks/block_outline.png') center/100% 100% no-repeat;pointer-events:none}
+.drag-piece.invalid i{background:transparent url('/blocks/block_outline.png') center/100% 100% no-repeat!important}
+.spark.c1{background:#70ff63!important}.spark.c2{background:#b483ff!important}.spark.c3{background:#ffcf77!important}.spark.c4{background:#70f7f3!important}.spark.c5{background:#ff747a!important}

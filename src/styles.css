@@ -95,13 +95,13 @@ html,body{touch-action:pan-x pan-y}
 @media(max-width:300px){.compact-app .brand-icon{display:none}}
 
 /* A figure is assembled from the same textured cells in every game view. */
-.c1{background:transparent url('/blocks/block_green.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
-.c2{background:transparent url('/blocks/block_purple.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
-.c3{background:transparent url('/blocks/block_yellow.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
-.c4{background:transparent url('/blocks/block_blue.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
-.c5{background:transparent url('/blocks/block_red.png') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
-.cell.ghost.c1,.cell.ghost.c2,.cell.ghost.c3,.cell.ghost.c4,.cell.ghost.c5{background:transparent url('/blocks/block_outline2.png') center/100% 100% no-repeat!important;box-shadow:none;opacity:1;transform:none;filter:none}
+.c1{background:transparent url('/blocks/block_green.png?v=85fdbf88') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c2{background:transparent url('/blocks/block_purple.png?v=ac464748') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c3{background:transparent url('/blocks/block_yellow.png?v=c9334e1a') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c4{background:transparent url('/blocks/block_blue.png?v=4a0a3c80') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.c5{background:transparent url('/blocks/block_red.png?v=40138182') center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
+.cell.ghost.c1,.cell.ghost.c2,.cell.ghost.c3,.cell.ghost.c4,.cell.ghost.c5{background:transparent url('/blocks/block_outline2.png?v=1730e38a') center/100% 100% no-repeat!important;box-shadow:none;opacity:1;transform:none;filter:none}
 .cell.invalid-preview{position:relative}
-.cell.invalid-preview::after{content:'';position:absolute;inset:0;background:url('/blocks/block_outline.png') center/100% 100% no-repeat;pointer-events:none}
-.drag-piece.invalid i{background:transparent url('/blocks/block_outline.png') center/100% 100% no-repeat!important}
+.cell.invalid-preview::after{content:'';position:absolute;inset:0;background:url('/blocks/block_outline.png?v=d5784a35') center/100% 100% no-repeat;pointer-events:none}
+.drag-piece.invalid i{background:transparent url('/blocks/block_outline.png?v=d5784a35') center/100% 100% no-repeat!important}
 .spark.c1{background:#70ff63!important}.spark.c2{background:#b483ff!important}.spark.c3{background:#ffcf77!important}.spark.c4{background:#70f7f3!important}.spark.c5{background:#ff747a!important}

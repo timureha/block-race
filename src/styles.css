@@ -101,6 +101,7 @@ html,body{touch-action:pan-x pan-y}
 .c4{background:transparent var(--block-blue) center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
 .c5{background:transparent var(--block-red) center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
 .cell.ghost.c1,.cell.ghost.c2,.cell.ghost.c3,.cell.ghost.c4,.cell.ghost.c5{background:transparent var(--block-outline2) center/100% 100% no-repeat!important;box-shadow:none;opacity:1;transform:none;filter:none}
+.cell.line-preview{border-radius:10%}
 .spark.c1{background:#70ff63!important}.spark.c2{background:#b483ff!important}.spark.c3{background:#ffcf77!important}.spark.c4{background:#70f7f3!important}.spark.c5{background:#ff747a!important}
 .hint-mode-banner{display:flex;justify-content:center;align-items:center;gap:8px;min-height:22px;margin:-3px 0 3px;padding:2px 7px;border:1px solid #b98aff;border-radius:8px;background:#472378;color:#fff;font-size:10px;line-height:1.2;text-align:center}
 .hint-mode-banner b{white-space:nowrap;letter-spacing:.5px}.hint-mode-banner span{min-width:0}

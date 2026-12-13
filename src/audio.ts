@@ -30,7 +30,7 @@ export class GameAudio {
  setEnabled(enabled:boolean){this.enabled=enabled;if(!enabled)this.stop();}
  unlock(){if(this.enabled&&!this.disposed&&this.context.state!=='running'&&this.context.state!=='closed')void this.context.resume().catch(()=>{});}
  play(name:SoundName){void this.start(name);}
- beep(final=false){this.play(final?'countdown1':'countdown2');}
+ beep(final=false){this.play(final?'countdown2':'countdown1');}
  private warn(message:string){if(!this.disposed&&message!==this.reported){this.reported=message;this.notify(message)}}
  private async start(name:SoundName){
   if(!this.enabled||this.disposed)return;

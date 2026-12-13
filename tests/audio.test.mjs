@@ -23,8 +23,8 @@ test('audio preloads the supplied files, waits for interaction and obeys mute an
  assert.deepEqual(played,['/sounds/place.mp3','/sounds/win.mp3']);assert.deepEqual(stopped,['/sounds/place.mp3']);
  audio.setEnabled(false);audio.play('lose');assert.equal(played.length,2);assert.ok(stopped.includes('/sounds/win.mp3'));
  audio.setEnabled(true);audio.play('lose');await tick();assert.equal(played.at(-1),'/sounds/lose.mp3');
- audio.beep();await tick();assert.equal(played.at(-1),'/sounds/countdown2.mp3');
- audio.beep(true);await tick();assert.equal(played.at(-1),'/sounds/countdown1.mp3');
+ audio.beep();await tick();assert.equal(played.at(-1),'/sounds/countdown1.mp3');
+ audio.beep(true);await tick();assert.equal(played.at(-1),'/sounds/countdown2.mp3');
  audio.dispose();audio.play('clear');assert.equal(played.length,5);assert.equal(context.state,'closed');
 });
 

@@ -13,6 +13,31 @@ function setup(){
  for(let i=0;i<4;i++){beat(i);post(i,{action:'profile'});}
  return {db,post,read,call,beat,advance(ms){now+=ms},search(i,ranked=false){return call(i,{action:'search-start',ranked})},count(){return db.prepare('SELECT count(*) AS n FROM rooms').get().n}};
 }
+test('room chat reaches participants and rejects outsiders and spam',()=>{
+ const s=setup();try{
+  const created=s.post(0,{action:'create',name:'Alice'}).body,code=created.code;
+  s.post(1,{action:'join',code,name:'Bob'});
+  assert.equal(s.post(2,{action:'chat',code,round:1,text:'hello'}).status,403);
+  assert.equal(s.post(0,{action:'chat',code,round:1,text:'  Привет!  '}).status,200);
+  assert.equal(s.read(1,code).chat[0].text,'Привет!');
+  assert.equal(s.post(0,{action:'chat',code,round:1,text:'again'}).status,429);
+  s.advance(701);
+  assert.equal(s.post(1,{action:'chat',code,round:1,text:'Ответ'}).status,200);
+  assert.deepEqual(s.read(0,code).chat.map(m=>m.text),['Привет!','Ответ']);
+  assert.equal(s.post(1,{action:'chat',code,round:1,text:'x'.repeat(201)}).status,400);
+ }finally{s.db.close()}
+});
+test('daily challenge players share a day chat across separate rooms',()=>{
+ const s=setup();try{
+  const first=s.post(0,{action:'daily-start',name:'Alice'}).body;
+  const second=s.post(1,{action:'daily-start',name:'Bob'}).body;
+  assert.notEqual(first.code,second.code);
+  assert.equal(s.post(0,{action:'chat',code:first.code,round:1,text:'Удачи!'}).status,200);
+  assert.equal(s.read(1,second.code).chat[0].text,'Удачи!');
+  assert.equal(s.read(1,second.code).chat[0].mine,false);
+  assert.equal(s.read(0,first.code).chat[0].mine,true);
+ }finally{s.db.close()}
+});
 test('quick match requires opt-in, separates ranked pools and delivers one common timed room',()=>{
  const s=setup();try{
   assert.equal(s.search(0).body.quickMatch.status,'searching');assert.equal(s.count(),0);

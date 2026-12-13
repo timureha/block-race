@@ -4,7 +4,8 @@ import {fresh,move,buildSequence,fits,type Game} from '../src/game.ts';
 export type Player={ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={kind?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS rooms_created ON rooms(created)');
@@ -80,8 +81,10 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
  function finish(room:Room,reason:Room['endReason']='no_moves'){room.endReason=reason;room.finished=true;room.end=now();if(room.teamBattle){const [a,b]=teamScores(room);room.winnerTeam=a===b?null:a>b?0:1;room.winner=null;return;}const eligible=room.players.filter(p=>!p.withdrawn).sort((a,b)=>b.game.score-a.game.score);room.winner=eligible.length&&(!eligible[1]||eligible[0].game.score>eligible[1].game.score)?eligible[0].id:null;}
  type Signal={kind:string;actor:number;shape?:number;slot?:number;x?:number;y?:number;round:number;revision:number;expires:number};
  const signals=new Map<string,Map<string,Signal>>(),signalLast=new Map<string,number>();
+ const chats=new Map<string,ChatMessage[]>(),chatLast=new Map<string,number>();
+ function chatView(code:string,room:Room,id:string){const key=room.dailyDate?'DAILY:'+room.dailyDate:code.toUpperCase();return (chats.get(key)??[]).filter(m=>m.round===(room.round??1)).map(({sender,...message})=>({...message,mine:sender===id}));}
  function signalView(code:string,room:Room){return [...(signals.get(code.toUpperCase())?.values()??[])].filter(v=>!room.finished&&v.round===(room.round??1)&&v.revision===(room.revision??0)&&v.expires>now());}
- function view(room:Room,id:string,code:string){return {...room,signals:room.coop?signalView(code,room):undefined,round:room.round??1,coopBest:room.coop?coopBest(room):undefined,myTurn:!!room.coop&&room.players[room.nextPlayer??0]?.id===id&&!room.finished,teamScores:room.teamBattle?teamScores(room):undefined,isHost:room.players[0]?.id===id,serverTime:now(),players:room.players.map((p,i)=>({...p,id:p.id===id?id:(room.race||room.teamBattle)?'opponent-'+i:'opponent',place:room.race?racePlace(room,p):undefined,rating:room.ratingAfter?.[i]??profile(p.id).rating,ratingDelta:room.ratingDeltas?.[i]})),winner:room.teamBattle?(room.winnerTeam==null?null:room.players.find(p=>p.id===id)?.team===room.winnerTeam?'you':'opponent'):room.winner===id?'you':room.winner?'opponent':null};}
+ function view(room:Room,id:string,code:string){return {...room,chat:chatView(code,room,id),signals:room.coop?signalView(code,room):undefined,round:room.round??1,coopBest:room.coop?coopBest(room):undefined,myTurn:!!room.coop&&room.players[room.nextPlayer??0]?.id===id&&!room.finished,teamScores:room.teamBattle?teamScores(room):undefined,isHost:room.players[0]?.id===id,serverTime:now(),players:room.players.map((p,i)=>({...p,id:p.id===id?id:(room.race||room.teamBattle)?'opponent-'+i:'opponent',place:room.race?racePlace(room,p):undefined,rating:room.ratingAfter?.[i]??profile(p.id).rating,ratingDelta:room.ratingDeltas?.[i]})),winner:room.teamBattle?(room.winnerTeam==null?null:room.players.find(p=>p.id===id)?.team===room.winnerTeam?'you':'opponent'):room.winner===id?'you':room.winner?'opponent':null};}
  function read(code:unknown){if(typeof code!=='string'||!/^[A-F0-9]{8}$/i.test(code))throw new ApiError('Проверьте код комнаты');const row=db.prepare('SELECT data,created FROM rooms WHERE code=?').get(code.toUpperCase()) as {data:string;created:number}|undefined;if(!row)throw new ApiError('Комната не найдена',404);if(now()-row.created>86400000)throw new ApiError('Срок комнаты истёк. Создайте новую.',410);const room=JSON.parse(row.data) as Room;if(room.dailyDate&&!room.finished&&room.dailyDate!==today()){room.finished=true;room.end=now();room.endReason='time';saveRoom(code.toUpperCase(),room);}if(room.mode==='time'&&!room.finished&&room.start!==null&&now()>=room.start+(room.duration??60)*1000){finish(room,'time');room.end=room.start+(room.duration??60)*1000;saveRoom(code.toUpperCase(),room);}return room;}
  function playerName(name:unknown){return typeof name==='string'?name.trim().slice(0,20)||'Игрок':'Игрок';}
  function groupRoom(room:Room){return !!(room.coop||room.teamBattle||room.race);}
@@ -112,7 +115,20 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
    }
    const room=read(input.code),player=room.players.find(p=>p.id===id);
    const round=room.round??1;
-   if(['move','resign','team','start','ready','rematch','pointer','signal'].includes(input.action??'')&&(input.round!==undefined||round>1||input.action==='rematch'||input.action==='signal')&&input.round!==round)throw new ApiError('Уже началась новая партия. Обновляем комнату.',409);
+   if(['move','resign','team','start','ready','rematch','pointer','signal','chat'].includes(input.action??'')&&(input.round!==undefined||round>1||input.action==='rematch'||input.action==='signal'||input.action==='chat')&&input.round!==round)throw new ApiError('Уже началась новая партия. Обновляем комнату.',409);
+   if(input.action==='chat'){
+    if(!player||player.left||player.withdrawn)throw new ApiError('Вы не участник комнаты',403);
+    if(typeof input.text!=='string')throw new ApiError('Введите сообщение');
+    const text=input.text.trim().replace(/[\x00-\x1f\x7f]/g,' ');
+    if(!text||text.length>200)throw new ApiError('Сообщение должно содержать от 1 до 200 символов');
+    const key=room.dailyDate?'DAILY:'+room.dailyDate:input.code!.toUpperCase(),last=chatLast.get(key+':'+id)??-Infinity;
+    if(now()-last<700)throw new ApiError('Пиши чуть медленнее',429);
+    const items=chats.get(key)??[];
+    items.push({id:randomUUID(),round,actor:room.players.indexOf(player),sender:id,name:player.name,text,time:now()});
+    chats.set(key,items.filter(m=>m.round===round).slice(-50));chatLast.set(key+':'+id,now());
+    if(chats.size>500)chats.delete(chats.keys().next().value!);
+    return {status:200,body:view(room,id,input.code!)};
+   }
    if(input.action==='signal'){
     if(!player)throw new ApiError('Вы не участник',403);
     if(!room.coop||room.finished||room.start===null||now()<room.start||player.left||input.revision!==(room.revision??0))throw new ApiError('Поле уже изменилось или партия не идёт',409);

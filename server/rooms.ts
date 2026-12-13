@@ -104,6 +104,13 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
     return {status:200,body:{code,...view(room,id,code)}};
    }
    if(input.action==='profile')return {status:200,body:profile(id,input.name)};
+   if(input.action==='recover'){
+    for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=? ORDER BY created DESC').all(now()-86400000) as {code:string;data:string}[]){
+     const candidate=JSON.parse(row.data) as Room;
+     if(!candidate.dailyDate&&!candidate.finished&&candidate.players.some(p=>p.id===id&&!p.left&&!p.withdrawn))return {status:200,body:{code:row.code,round:candidate.round??1}};
+    }
+    return {status:200,body:{code:null}};
+   }
    if(input.action==='leaderboard')return {status:200,body:leaderboard(id)};
    if(input.action==='history')return {status:200,body:playerHistory(id)};
    if(input.action==='inspect'){const room=read(input.code);return {status:200,body:{coop:!!room.coop,teamBattle:!!room.teamBattle,race:!!room.race,ranked:!!room.ranked,mode:room.mode??'score',target:room.target,duration:room.duration??60}};}

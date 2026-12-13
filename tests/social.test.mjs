@@ -13,6 +13,19 @@ function setup(){
  for(let i=0;i<4;i++){beat(i);post(i,{action:'profile'});}
  return {db,post,read,call,beat,advance(ms){now+=ms},search(i,ranked=false){return call(i,{action:'search-start',ranked})},count(){return db.prepare('SELECT count(*) AS n FROM rooms').get().n}};
 }
+test('active room can be found by player identity and declining ends a duel',()=>{
+ const s=setup();try{
+  const code=s.post(0,{action:'create',name:'Alice'}).body.code;
+  s.post(1,{action:'join',code,name:'Bob'});
+  assert.equal(s.post(0,{action:'recover'}).body.code,code);
+  assert.equal(s.post(2,{action:'recover'}).body.code,null);
+  const declined=s.post(0,{action:'resign',code,round:1}).body;
+  assert.equal(declined.finished,true);
+  assert.equal(declined.winner,'opponent');
+  assert.equal(s.post(0,{action:'recover'}).body.code,null);
+  assert.equal(s.read(0,code).endReason,'player_left');
+ }finally{s.db.close()}
+});
 test('room chat reaches participants and rejects outsiders and spam',()=>{
  const s=setup();try{
   const created=s.post(0,{action:'create',name:'Alice'}).body,code=created.code;

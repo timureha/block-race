@@ -1,13 +1,13 @@
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID,randomInt} from 'node:crypto';
 import {fresh,move,buildSequence,fits,type Game} from '../src/game.ts';
-export type Player={ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
+export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
 type Input={kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
-export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
+export function createRoomService(db:DatabaseSync,now=Date.now){
  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS rooms_created ON rooms(created)');
  db.exec('CREATE TABLE IF NOT EXISTS ratings (id TEXT PRIMARY KEY, rating INTEGER NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0)');
  if(!(db.prepare('PRAGMA table_info(ratings)').all() as {name:string}[]).some(c=>c.name==='name')){
@@ -73,6 +73,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
     }room.rated=true;
    }
    recordCoop(room);archiveRoom(code,room);if(room.dailyDate)db.prepare('UPDATE daily_runs SET score=?,finished=? WHERE code=?').run(room.players[0].game.score,Number(room.finished),code);db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);if(prior&&(prior.round??1)!==(room.round??1))db.prepare('UPDATE rooms SET created=? WHERE code=?').run(now(),code);db.exec('COMMIT');
+   schedule(code,room);
   }catch(e){db.exec('ROLLBACK');throw e;}
  }
  const clean=db.prepare('DELETE FROM rooms WHERE created < ?');
@@ -84,11 +85,54 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
  const chats=new Map<string,ChatMessage[]>(),chatLast=new Map<string,number>();
  function chatView(code:string,room:Room,id:string){const key=room.dailyDate?'DAILY:'+room.dailyDate:code.toUpperCase();return (chats.get(key)??[]).filter(m=>m.round===(room.round??1)).map(({sender,...message})=>({...message,mine:sender===id}));}
  function signalView(code:string,room:Room){return [...(signals.get(code.toUpperCase())?.values()??[])].filter(v=>!room.finished&&v.round===(room.round??1)&&v.revision===(room.revision??0)&&v.expires>now());}
- function view(room:Room,id:string,code:string){return {...room,chat:chatView(code,room,id),signals:room.coop?signalView(code,room):undefined,round:room.round??1,coopBest:room.coop?coopBest(room):undefined,myTurn:!!room.coop&&room.players[room.nextPlayer??0]?.id===id&&!room.finished,teamScores:room.teamBattle?teamScores(room):undefined,isHost:room.players[0]?.id===id,serverTime:now(),players:room.players.map((p,i)=>({...p,id:p.id===id?id:(room.race||room.teamBattle)?'opponent-'+i:'opponent',place:room.race?racePlace(room,p):undefined,rating:room.ratingAfter?.[i]??profile(p.id).rating,ratingDelta:room.ratingDeltas?.[i]})),winner:room.teamBattle?(room.winnerTeam==null?null:room.players.find(p=>p.id===id)?.team===room.winnerTeam?'you':'opponent'):room.winner===id?'you':room.winner?'opponent':null};}
- function read(code:unknown){if(typeof code!=='string'||!/^[A-F0-9]{8}$/i.test(code))throw new ApiError('Проверьте код комнаты');const row=db.prepare('SELECT data,created FROM rooms WHERE code=?').get(code.toUpperCase()) as {data:string;created:number}|undefined;if(!row)throw new ApiError('Комната не найдена',404);if(now()-row.created>86400000)throw new ApiError('Срок комнаты истёк. Создайте новую.',410);const room=JSON.parse(row.data) as Room;if(room.dailyDate&&!room.finished&&room.dailyDate!==today()){room.finished=true;room.end=now();room.endReason='time';saveRoom(code.toUpperCase(),room);}if(room.mode==='time'&&!room.finished&&room.start!==null&&now()>=room.start+(room.duration??60)*1000){finish(room,'time');room.end=room.start+(room.duration??60)*1000;saveRoom(code.toUpperCase(),room);}return room;}
+ function view(room:Room,id:string,code:string){const mine=room.players.find(p=>p.id===id);
+  return {...room,idleDeadline:mine?deadline(room,mine):null,chat:chatView(code,room,id),signals:room.coop?signalView(code,room):undefined,round:room.round??1,coopBest:room.coop?coopBest(room):undefined,myTurn:!!room.coop&&room.players[room.nextPlayer??0]?.id===id&&!room.finished,teamScores:room.teamBattle?teamScores(room):undefined,isHost:room.players[0]?.id===id,serverTime:now(),players:room.players.map((p,i)=>({...p,id:p.id===id?id:(room.race||room.teamBattle)?'opponent-'+i:'opponent',place:room.race?racePlace(room,p):undefined,rating:room.ratingAfter?.[i]??profile(p.id).rating,ratingDelta:room.ratingDeltas?.[i]})),winner:room.teamBattle?(room.winnerTeam==null?null:room.players.find(p=>p.id===id)?.team===room.winnerTeam?'you':'opponent'):room.winner===id?'you':room.winner?'opponent':null};}
+ function read(code:unknown){if(typeof code!=='string'||!/^[A-F0-9]{8}$/i.test(code))throw new ApiError('Проверьте код комнаты');const row=db.prepare('SELECT data,created FROM rooms WHERE code=?').get(code.toUpperCase()) as {data:string;created:number}|undefined;if(!row)throw new ApiError('Комната не найдена',404);if(now()-row.created>86400000)throw new ApiError('Срок комнаты истёк. Создайте новую.',410);const room=JSON.parse(row.data) as Room;if(room.dailyDate&&!room.finished&&room.dailyDate!==today()){room.finished=true;room.end=now();room.endReason='time';saveRoom(code.toUpperCase(),room);}if(expireIdle(room))saveRoom(code.toUpperCase(),room);if(room.mode==='time'&&!room.finished&&room.start!==null&&now()>=room.start+(room.duration??60)*1000){finish(room,'time');room.end=room.start+(room.duration??60)*1000;saveRoom(code.toUpperCase(),room);}schedule(code.toUpperCase(),room);return room;}
  function playerName(name:unknown){return typeof name==='string'?name.trim().slice(0,20)||'Игрок':'Игрок';}
  function groupRoom(room:Room){return !!(room.coop||room.teamBattle||room.race);}
  function groupCanStart(room:Room){const players=room.players.filter(p=>!p.left);return players.length>=2&&players.every(p=>p.ready)&&(!room.teamBattle||players.filter(p=>p.team===0).length===players.filter(p=>p.team===1).length);}
+ function deadline(room:Room,p:Player){
+  if(room.finished||room.dailyDate||p.left||p.withdrawn||p.game.over)return null;
+  if(room.start===null)return groupRoom(room)&&p.activity!=null?p.activity+210000:null;
+  if(room.coop)return null;
+  const due=Math.max(room.start,p.activity??0)+90000;
+  return room.mode==='time'&&due-30000>=room.start+(room.duration??60)*1000?null:due;
+ }
+ function expireIdle(room:Room){
+  const first=Math.min(...room.players.map(p=>deadline(room,p)??Infinity));
+  if(room.mode==='time'&&room.start!==null&&first>=room.start+(room.duration??60)*1000)return false;
+  if(first>now())return false;
+  const out=room.players.filter(p=>deadline(room,p)===first);
+  if(room.start===null){
+   room.players=room.players.filter(p=>!out.includes(p));
+   if(!room.players.length)finish(room,'cancelled');
+   else if(groupCanStart(room))room.start=now()+5000;
+   else expireIdle(room);
+  }else{
+   for(const p of out){p.left=true;p.idleExit=true;p.withdrawn=true;p.game.over=true;}
+   if(!groupRoom(room)||room.players.every(p=>p.game.over)){
+    finish(room,'player_left');
+    room.endedBy=out.map(p=>p.name).join(', ');
+    room.end=first;
+   }else expireIdle(room);
+  }
+  return true;
+ }
+ const timers=new Map<string,ReturnType<typeof setTimeout>>();
+ function schedule(code:string,room:Room){
+  if(now!==Date.now)return;
+  clearTimeout(timers.get(code));timers.delete(code);
+  const due=Math.min(...room.players.map(p=>deadline(room,p)??Infinity));
+  if(!Number.isFinite(due))return;
+  const timer=setTimeout(()=>{
+   timers.delete(code);
+   try{if(db.isOpen)read(code)}catch(error){if(!(error instanceof ApiError))console.error(error)}
+  },Math.max(1,due-now()));
+  timer.unref();timers.set(code,timer);
+ }
+ if(now===Date.now)for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=?').iterate(now()-86400000) as Iterable<{code:string;data:string}>){
+  schedule(row.code,JSON.parse(row.data));
+ }
  return function handle(method:string,id:string,input:Input){
   try{
    if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))throw new ApiError('Недействительный игрок',401);
@@ -106,7 +150,9 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
    if(input.action==='profile')return {status:200,body:profile(id,input.name)};
    if(input.action==='recover'){
     for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=? ORDER BY created DESC').all(now()-86400000) as {code:string;data:string}[]){
-     const candidate=JSON.parse(row.data) as Room;
+     const stored=JSON.parse(row.data) as Room;
+     if(!stored.players.some(p=>p.id===id)||stored.finished||stored.dailyDate)continue;
+     const candidate=read(row.code);
      if(!candidate.dailyDate&&!candidate.finished&&candidate.players.some(p=>p.id===id&&!p.left&&!p.withdrawn))return {status:200,body:{code:row.code,round:candidate.round??1}};
     }
     return {status:200,body:{code:null}};
@@ -118,11 +164,20 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
     clean.run(now()-86400000);
     let code:string;do{code=randomUUID().replaceAll('-','').slice(0,8).toUpperCase()}while(db.prepare('SELECT 1 FROM rooms WHERE code=?').get(code));
     const seed=randomInt(0,0x100000000),target=[1000,3000,5000,10000].includes(input.target??0)?input.target!:1000,mode=input.coop===true?'endless':input.mode==='time'?'time':'score',duration=[30,60,120].includes(input.duration??0)?input.duration!:60,sequence=input.coop===true?undefined:buildSequence(seed,mode==='time'?10000:target),room:Room={round:1,coop:input.coop===true,nextPlayer:0,revision:0,teamBattle:input.coop!==true&&input.teamBattle===true,race:input.coop!==true&&input.teamBattle!==true&&input.race===true,ranked:input.coop!==true&&input.teamBattle!==true&&input.race!==true&&input.ranked===true,seed,target,mode,duration,sequence,players:[{id,team:input.teamBattle===true?0:undefined,name:playerName(input.name),game:fresh(seed,input.coop===true,sequence)}],start:null,end:null,winner:null,finished:false};
-    profile(id,input.name);db.prepare('INSERT INTO rooms (code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());return {status:200,body:{code,...view(room,id,code)}};
+    room.players[0].activity=now();profile(id,input.name);db.prepare('INSERT INTO rooms (code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());schedule(code,room);return {status:200,body:{code,...view(room,id,code)}};
    }
    const room=read(input.code),player=room.players.find(p=>p.id===id);
    const round=room.round??1;
    if(['move','resign','team','start','ready','rematch','pointer','signal','chat'].includes(input.action??'')&&(input.round!==undefined||round>1||input.action==='rematch'||input.action==='signal'||input.action==='chat')&&input.round!==round)throw new ApiError('Уже началась новая партия. Обновляем комнату.',409);
+   if(input.action==='present'){
+    if(!player||player.left||player.withdrawn)throw new ApiError('Вы уже покинули комнату',403);
+    const due=deadline(room,player);
+    if(input.round===round&&due!==null&&now()>=due-30000){
+     player.activity=now();
+     saveRoom(input.code!.toUpperCase(),room);
+    }
+    return {status:200,body:view(room,id,input.code!)};
+   }
    if(input.action==='chat'){
     if(!player||player.left||player.withdrawn)throw new ApiError('Вы не участник комнаты',403);
     if(typeof input.text!=='string')throw new ApiError('Введите сообщение');
@@ -166,7 +221,7 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
      room.nextPlayer=room.coop?round%room.players.length:0;room.revision=0;
      delete room.rematchClosed;delete room.endReason;delete room.endedBy;delete room.winnerTeam;delete room.lastMove;
      delete room.rated;delete room.ratingDeltas;delete room.ratingAfter;
-     room.players.forEach(p=>{p.game=structuredClone(game);delete p.withdrawn;delete p.left;delete p.ready;delete p.rematchReady;});
+     room.players.forEach(p=>{p.game=structuredClone(game);delete p.activity;delete p.idleExit;delete p.withdrawn;delete p.left;delete p.ready;delete p.rematchReady;});
      pointers.delete(input.code!.toUpperCase());signals.delete(input.code!.toUpperCase());
     }
     saveRoom(input.code!.toUpperCase(),room);return {status:200,body:view(room,id,input.code!)};
@@ -190,32 +245,35 @@ export function createRoomService(db:DatabaseSync,now=()=>Date.now()){
    }
    if(input.action==='join'){
     if(room.finished&&!player)throw new ApiError('Матч уже завершён',409);
-    if(!player){if(room.dailyDate)throw new ApiError('Это личная попытка',403);if(groupRoom(room)&&room.start!==null||room.coop&&(room.revision??0)>0)throw new ApiError('Матч уже начался',409);if(room.players.length>=((room.race||room.teamBattle||room.coop)?10:2))throw new ApiError('Комната заполнена',409);room.players.push({id,team:room.teamBattle?(room.players.filter(p=>p.team===0).length<=room.players.filter(p=>p.team===1).length?0:1):undefined,name:playerName(input.name),game:room.coop?structuredClone(room.players[0].game):fresh(room.seed,false,room.sequence)});if(!groupRoom(room)&&room.players.length===2&&room.start===null)room.start=now()+5000;}else if(player.left){delete player.left;delete player.rematchReady;delete player.ready;}profile(id,input.name);
+    if(!player){if(room.dailyDate)throw new ApiError('Это личная попытка',403);if(groupRoom(room)&&room.start!==null||room.coop&&(room.revision??0)>0)throw new ApiError('Матч уже начался',409);if(room.players.length>=((room.race||room.teamBattle||room.coop)?10:2))throw new ApiError('Комната заполнена',409);room.players.push({id,activity:now(),team:room.teamBattle?(room.players.filter(p=>p.team===0).length<=room.players.filter(p=>p.team===1).length?0:1):undefined,name:playerName(input.name),game:room.coop?structuredClone(room.players[0].game):fresh(room.seed,false,room.sequence)});if(!groupRoom(room)&&room.players.length===2&&room.start===null)room.start=now()+5000;}else if(player.idleExit){throw new ApiError("Вы вышли из матча из-за бездействия",403)}else if(player.left){delete player.left;delete player.rematchReady;delete player.ready;}profile(id,input.name);
    }else if(input.action==='ready'){
     if(!player||player.left)throw new ApiError('Вы не участник',403);
     if(!groupRoom(room)||room.finished||room.start!==null)throw new ApiError('Подтверждение готовности сейчас недоступно',409);
     if(typeof input.ready!=='boolean')throw new ApiError('Укажи готовность');
-    player.ready=input.ready;
+    player.activity=now();player.ready=input.ready;
     if(groupCanStart(room))room.start=now()+5000;
    }else if(input.action==='team'){
     if(!player)throw new ApiError('Вы не участник',403);
     if(!room.teamBattle||room.finished||room.start!==null)throw new ApiError('Выбор команды доступен только до старта',409);
     if(input.team!==0&&input.team!==1)throw new ApiError('Выбери команду');
     if(player.team!==input.team&&room.players.filter(p=>p.team===input.team).length>=5)throw new ApiError('В команде уже 5 игроков',409);
-    if(player.team!==input.team){player.team=input.team;player.ready=false;}
+    if(player.team!==input.team){player.activity=now();player.team=input.team;player.ready=false;}
    }else if(input.action==='start'){
     if((!room.race&&!room.teamBattle)||room.players[0]?.id!==id)throw new ApiError('Подтвердить готовность может только участник',403);
     if(room.finished||room.start!==null||!groupCanStart(room))throw new ApiError('Начало возможно, когда все участники готовы',409);room.start=now()+5000;
    }else if(input.action==='resign'){
-    if(!player)throw new ApiError('Вы не участник',403);player.left=true;player.rematchReady=false;if(room.finished)room.rematchClosed=true;if(!room.finished){const leftName=player.name;if(room.coop){if(room.start===null){room.players=room.players.filter(p=>p.id!==id);room.nextPlayer=0;if(!room.players.length){finish(room,'cancelled');room.endedBy=leftName;}}else{room.endedBy=leftName;room.revision=(room.revision??0)+1;if(room.players.filter(p=>!p.left).length<2){room.endReason='player_left';room.finished=true;room.end=now();room.winner=null;}else if(room.players[room.nextPlayer??0]?.id===id){room.nextPlayer=nextActive(room,room.nextPlayer??0);}}}else if(room.race||room.teamBattle){if(room.start===null){room.players=room.players.filter(p=>p.id!==id);if(!room.players.length){finish(room,'cancelled');room.endedBy=leftName;}}else{player.withdrawn=true;player.game.over=true;if(room.players.every(p=>p.game.over)){finish(room,'player_left');room.endedBy=leftName;}}}else{room.endReason=room.start===null?'cancelled':'player_left';room.endedBy=leftName;room.finished=true;room.end=now();room.winner=room.players.find(p=>p.id!==id)?.id??null;}}
+    if(!player)throw new ApiError('Вы не участник',403);if(player.idleExit)return {status:200,body:view(room,id,input.code!)};player.left=true;player.rematchReady=false;if(room.finished)room.rematchClosed=true;if(!room.finished){const leftName=player.name;if(room.coop){if(room.start===null){room.players=room.players.filter(p=>p.id!==id);room.nextPlayer=0;if(!room.players.length){finish(room,'cancelled');room.endedBy=leftName;}}else{room.endedBy=leftName;room.revision=(room.revision??0)+1;if(room.players.filter(p=>!p.left).length<2){room.endReason='player_left';room.finished=true;room.end=now();room.winner=null;}else if(room.players[room.nextPlayer??0]?.id===id){room.nextPlayer=nextActive(room,room.nextPlayer??0);}}}else if(room.race||room.teamBattle){if(room.start===null){room.players=room.players.filter(p=>p.id!==id);if(!room.players.length){finish(room,'cancelled');room.endedBy=leftName;}}else{player.withdrawn=true;player.game.over=true;if(room.players.every(p=>p.game.over)){finish(room,'player_left');room.endedBy=leftName;}}}else{room.endReason=room.start===null?'cancelled':'player_left';room.endedBy=leftName;room.finished=true;room.end=now();room.winner=room.players.find(p=>p.id!==id)?.id??null;}}
    }else if(input.action==='move'){
     if(!player)throw new ApiError('Вы не участник',403);
     if(room.dailyDate&&room.dailyDate!==today())throw new ApiError('Испытание завершилось',409);
     if(player.withdrawn||player.game.over||room.finished||room.start===null||now()<room.start)throw new ApiError('Матч ещё не начался или уже завершён',409);
+    const due=deadline(room,player);
+    if(due!==null&&now()>=due-30000)throw new ApiError('Подтвердите присутствие',409);
     if(room.coop&&(room.players[room.nextPlayer??0]?.id!==id||input.revision!==(room.revision??0)))throw new ApiError('Сейчас ход напарника или поле уже обновилось',409);
     const {slot,x,y,score}=input;
     if(![slot,x,y,score].every(Number.isInteger)||slot!<0||slot!>2||x!<0||x!>7||y!<0||y!>7||score!==player.game.score)throw new ApiError('Обновляем состояние игры',409);
     player.game=move(player.game,room.seed,slot!,x!,y!,room.sequence);
+    player.activity=now();
     if(room.coop){
      room.revision=(room.revision??0)+1;room.lastMove={revision:room.revision,actor:room.nextPlayer??0,slot:slot!,x:x!,y:y!};
      room.nextPlayer=nextActive(room,room.nextPlayer??0);room.players.forEach(p=>{p.game=player.game;});

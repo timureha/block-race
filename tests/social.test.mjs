@@ -13,6 +13,46 @@ function setup(){
  for(let i=0;i<4;i++){beat(i);post(i,{action:'profile'});}
  return {db,post,read,call,beat,advance(ms){now+=ms},search(i,ranked=false){return call(i,{action:'search-start',ranked})},count(){return db.prepare('SELECT count(*) AS n FROM rooms').get().n}};
 }
+test('only a legal placement resets the personal match clock',()=>{
+ const s=setup();try{
+  const {code}=s.post(0,{action:'create'}).body;
+  const {start}=s.post(1,{action:'join',code}).body;
+  s.advance(64000);
+  s.post(0,{action:'chat',code,round:1,text:'Привет'});
+  assert.equal(s.read(0,code).idleDeadline,start+90000);
+  const moved=s.post(0,{action:'move',code,round:1,slot:0,x:0,y:0,score:0});
+  assert.equal(moved.body.idleDeadline,start+149000);
+  assert.equal(s.read(1,code).idleDeadline,start+90000);
+ }finally{s.db.close()}
+});
+test('idle ranked player forfeits once while the opponent confirms presence',()=>{
+ const s=setup();try{
+  const {code}=s.post(0,{action:'create',ranked:true}).body;
+  const {start}=s.post(1,{action:'join',code}).body;
+  assert.equal(s.read(0,code).idleDeadline,start+90000);
+  s.advance(65000);
+  assert.equal(s.post(1,{action:'present',round:1,code}).body.idleDeadline,start+150000);
+  s.advance(29999);assert.equal(s.read(0,code).finished,false);
+  s.advance(1);assert.equal(s.read(1,code).winner,'you');
+  assert.equal(s.read(0,code).players[0].idleExit,true);
+  assert.equal(s.post(0,{action:'profile'}).body.rating,975);
+ }finally{s.db.close()}
+});
+test('waiting room times out the absent host and starts the ready group',()=>{
+ const s=setup();try{
+  const {code,idleDeadline}=s.post(0,{action:'create',coop:true}).body;
+  assert.equal(idleDeadline,220000);
+  s.advance(60000);
+  for(const i of [1,2]){
+   s.post(i,{action:'join',code});
+   s.post(i,{action:'ready',code,ready:true});
+  }
+  s.advance(149999);assert.equal(s.read(1,code).start,null);
+  s.advance(1);const r=s.read(1,code);
+  assert.ok(r.start);assert.equal(r.isHost,true);assert.equal(r.players.length,2);
+  assert.equal(r.idleDeadline,null);
+ }finally{s.db.close()}
+});
 test('active room can be found by player identity and declining ends a duel',()=>{
  const s=setup();try{
   const code=s.post(0,{action:'create',name:'Alice'}).body.code;

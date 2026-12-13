@@ -112,7 +112,9 @@ test('coop rematch keeps pair record, alternates first player and rejects old po
 test('rematching an old room renews its lifetime without deleting the room or record',()=>{
  const s=setup();try{
   s.finish();s.advance(86300000);s.post(0,{action:'rematch',round:1,ready:true});s.post(1,{action:'rematch',round:1,ready:true});
-  s.advance(120000);assert.equal(s.read().round,2);assert.equal(s.read().finished,false);
+  s.advance(65000);
+  for(const i of [0,1])s.post(i,{action:'present',round:2});
+  s.advance(55000);assert.equal(s.read().round,2);assert.equal(s.read().finished,false);
  }finally{s.db.close()}
 });
 

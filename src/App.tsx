@@ -129,18 +129,21 @@ export default function Home(){
  const expired=!!deadline&&(room?.end||ended||now+(room&&!room.bot?clockOffset.current:0))>=deadline;
  const countdown=room?.start?Math.max(0,Math.ceil((room.start-now-clockOffset.current)/1000)):0;
  const finished=room?room.finished:soloFinished(game,activeMode,goal,expired);
- const lastCountdown=useRef('');
+ const lastCountdown=useRef({match:'',seen:6,playedAt:-Infinity});
  useEffect(()=>{
   if(!room?.start||room.finished||room.players.length<2)return;
   if(countdown>0&&countdown<=5&&modal)setModal('');
  },[modal,countdown,room?.start,room?.round,room?.finished,room?.players.length]);
  useEffect(()=>{
-  if(!room?.start||room.finished||room.players.length<2||countdown<0||countdown>5)return;
-  const prefix=(code||'bot:'+room.seed)+':'+(room.round??1)+':'+room.start;
-  const key=prefix+':'+countdown;
-  if(lastCountdown.current===key||countdown===0&&!lastCountdown.current.startsWith(prefix+':'))return;
-  lastCountdown.current=key;
-  audio.current?.beep(countdown===0);
+  if(!room?.start||room.finished||room.players.length<2||countdown<1||countdown>5)return;
+  const match=(code||'bot:'+room.seed)+':'+(room.round??1)+':'+room.start;
+  if(lastCountdown.current.match!==match)lastCountdown.current={match,seen:6,playedAt:-Infinity};
+  if(countdown>=lastCountdown.current.seen)return;
+  lastCountdown.current.seen=countdown;
+  const time=performance.now();
+  if(time-lastCountdown.current.playedAt<500)return;
+  lastCountdown.current.playedAt=time;
+  audio.current?.beep(countdown===1);
  },[countdown,room?.start,room?.round,room?.finished,room?.players.length,code]);
  const enabled=modal!=='controls'&&(!room?.coop||!!room.myTurn)&&!busy&&!finished&&!expired&&!game.over&&(endless||timed||game.score<goal)&&(!room||!!room.start&&countdown===0);
  const elapsed=Math.max(0,Math.floor(((room?(room.end||now+clockOffset.current):(ended||now))-(matchStart||now))/1000));

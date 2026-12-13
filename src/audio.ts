@@ -1,4 +1,4 @@
-export type SoundName='place'|'clear'|'win'|'lose';
+export type SoundName='place'|'clear'|'win'|'lose'|'countdown1'|'countdown2';
 
 /** Buffers load once; playback never delays a move or a server request. */
 export class GameAudio {
@@ -18,7 +18,7 @@ export class GameAudio {
   const AudioConstructor=globalThis.AudioContext||(globalThis as typeof globalThis & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
   if(!AudioConstructor)throw Error('Этот браузер не поддерживает звук игры');
   this.context=new AudioConstructor();
-  for(const name of ['place','clear','win','lose'] as const){
+  for(const name of ['place','clear','win','lose','countdown1','countdown2'] as const){
    const loading=fetch('/sounds/'+name+'.mp3',{signal:AbortSignal.any([this.abort.signal,AbortSignal.timeout(8000)])})
     .then(r=>{if(!r.ok)throw Error(r.status===404?'Не найден звук '+name+'.mp3. Загрузи файл в public/sounds и выполни деплой.':'Не удалось загрузить '+name+'.mp3 (HTTP '+r.status+').');return r.arrayBuffer()})
     .then(data=>this.context.decodeAudioData(data))
@@ -30,16 +30,7 @@ export class GameAudio {
  setEnabled(enabled:boolean){this.enabled=enabled;if(!enabled)this.stop();}
  unlock(){if(this.enabled&&!this.disposed&&this.context.state!=='running'&&this.context.state!=='closed')void this.context.resume().catch(()=>{});}
  play(name:SoundName){void this.start(name);}
- beep(final=false){
-  if(!this.enabled||this.disposed)return;
-  if(this.context.state!=='running'){void this.context.resume().catch(()=>{});return;}
-  const start=this.context.currentTime,osc=this.context.createOscillator(),gain=this.context.createGain();
-  osc.type='sine';osc.frequency.setValueAtTime(final?1040:760,start);
-  gain.gain.setValueAtTime(0.0001,start);gain.gain.exponentialRampToValueAtTime(0.16,start+0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001,start+(final?0.18:0.105));
-  osc.connect(gain);gain.connect(this.context.destination);
-  osc.onended=()=>{osc.disconnect();gain.disconnect()};osc.start(start);osc.stop(start+(final?0.19:0.115));
- }
+ beep(final=false){this.play(final?'countdown1':'countdown2');}
  private warn(message:string){if(!this.disposed&&message!==this.reported){this.reported=message;this.notify(message)}}
  private async start(name:SoundName){
   if(!this.enabled||this.disposed)return;

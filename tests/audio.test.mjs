@@ -17,13 +17,15 @@ test('audio preloads the supplied files, waits for interaction and obeys mute an
  const original=globalThis.AudioContext;globalThis.AudioContext=FakeAudioContext;t.after(()=>{if(original)globalThis.AudioContext=original;else delete globalThis.AudioContext});
  t.mock.method(globalThis,'fetch',async url=>{requested.push(url);return {ok:true,arrayBuffer:async()=>url}});
  const audio=new GameAudio();await tick();
- assert.deepEqual(requested.sort(),['/sounds/clear.mp3','/sounds/lose.mp3','/sounds/place.mp3','/sounds/win.mp3']);
+ assert.deepEqual(requested.sort(),['/sounds/clear.mp3','/sounds/countdown1.mp3','/sounds/countdown2.mp3','/sounds/lose.mp3','/sounds/place.mp3','/sounds/win.mp3']);
  audio.play('place');assert.equal(played.length,0);await tick();
  audio.play('win');await tick();
  assert.deepEqual(played,['/sounds/place.mp3','/sounds/win.mp3']);assert.deepEqual(stopped,['/sounds/place.mp3']);
  audio.setEnabled(false);audio.play('lose');assert.equal(played.length,2);assert.ok(stopped.includes('/sounds/win.mp3'));
  audio.setEnabled(true);audio.play('lose');await tick();assert.equal(played.at(-1),'/sounds/lose.mp3');
- audio.dispose();audio.play('clear');assert.equal(played.length,3);assert.equal(context.state,'closed');
+ audio.beep();await tick();assert.equal(played.at(-1),'/sounds/countdown2.mp3');
+ audio.beep(true);await tick();assert.equal(played.at(-1),'/sounds/countdown1.mp3');
+ audio.dispose();audio.play('clear');assert.equal(played.length,5);assert.equal(context.state,'closed');
 });
 
 test('unavailable audio never breaks gameplay or queues stale sounds',async t=>{

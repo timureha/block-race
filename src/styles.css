@@ -188,3 +188,13 @@ html,body{touch-action:pan-x pan-y}
 .history-title h3{margin:0}
 .history-title button{border:1px solid #536549;background:transparent;border-radius:20px;font-size:12px;padding:8px 10px;white-space:nowrap;color:white}
 .history-title button[aria-pressed=true]{background:var(--lime);color:#182012}
+
+.bot-mods{margin-top:12px;border:1px solid #48593d;border-radius:12px;background:#182116;padding:0 12px 8px}
+.bot-mods summary{padding:11px 0 4px;color:var(--lime);font-weight:700;font-size:13px;cursor:pointer}
+.bot-stats{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;margin:12px 0;text-align:center;font-size:12px}
+.bot-stats>div{display:contents}
+.bot-stats>span,.bot-mods small{font-size:11px;color:#bcc7b8}
+.bot-stats :first-child{text-align:left}
+.bot-stats :last-child,.bot-stats>span:nth-child(3){text-align:right}
+.bot-mini-board .mini-star{position:relative}
+.bot-mini-board .mini-star:after{content:'';position:absolute;inset:0;border-radius:50%;background:#ffe168;box-shadow:0 0 4px #ffc135;outline:1px solid #996000}

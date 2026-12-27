@@ -10,3 +10,34 @@ test('outcome handles target, blocked boards, draw and continued opponent play',
 test('timed bot match ignores score target and compares scores only at expiry',()=>{const a={...fresh(1),score:2000},b={...fresh(1),score:3000};assert.deepEqual(botOutcome(a,b,1000,true),{finished:false,winner:null});assert.deepEqual(botOutcome(a,b,1000,true,true),{finished:true,winner:'opponent'});assert.deepEqual(botOutcome(a,{...b,score:2000},1000,true,true),{finished:true,winner:null})});
 
 test('bot duel finishes as soon as the player without moves is behind',()=>{const a=fresh(1),b=fresh(2);assert.deepEqual(botOutcome({...a,over:true,score:12},{...b,score:13},1000,true),{finished:true,winner:'opponent'});assert.deepEqual(botOutcome({...a,score:13},{...b,over:true,score:12},1000,true),{finished:true,winner:'you'});assert.equal(botOutcome({...a,over:true,score:13},{...b,score:12},1000,true).finished,false);assert.equal(botOutcome({...a,over:true,score:12},{...b,score:12},1000,true).finished,false)});
+
+import {resolvePlacement,freezeRival} from '../src/game.ts';
+import {goldAt} from '../src/gold.ts';
+test('bot chooses the golden row and receives no bonus if the star expires during drag',()=>{
+ const g=fresh(11);
+ g.pieces=[0,null,null];
+ g.board.fill(1,0,7);g.board.fill(1,56,63);
+ const room={start:0,seed:56<<8,gold:true,finished:false};
+ const star=goldAt(room,9900);
+ assert.equal(star.cell,56);
+ for(const level of ['easy','medium','hard']){
+  const action=chooseBotMove(g,11,sequence,level,()=>.9,star);
+  assert.deepEqual(action,{slot:0,x:7,y:7});
+  const play=at=>resolvePlacement(g,11,0,7,7,sequence,false,goldAt(room,at));
+  assert.equal(play(9999).goldBonus,200);
+  assert.equal(play(10000).goldBonus,0);
+ }
+});
+test('a counter-clear freezes the other side and uses the reduced bonus',()=>{
+ const game=fresh(11);game.pieces=[0,0,0];game.board.fill(1,0,7);game.board[17]=1;
+ const strike=resolvePlacement(game,11,0,7,0);
+ const frozen=freezeRival(game,strike);
+ assert.equal(frozen.frozen,3);
+ assert.equal(game.frozen,undefined);
+ const counter=resolvePlacement(frozen,11,0,7,0,sequence,false,{cell:0,wave:0,seconds:4});
+ assert.equal(counter.game.frozen,2);
+ assert.equal(counter.goldBonus,100);
+ assert.equal(counter.gained,176);
+ assert.equal(freezeRival(strike.game,counter).frozen,3);
+ assert.equal(freezeRival(frozen,counter).frozen,5);
+});

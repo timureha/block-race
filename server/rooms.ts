@@ -2,7 +2,7 @@ import {goldAt} from '../src/gold.ts';
 import {recorded} from '../src/review.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID,randomInt} from 'node:crypto';
-import {fresh,resolvePlacement,buildSequence,fits,type Game} from '../src/game.ts';
+import {fresh,freezeRival,resolvePlacement,buildSequence,fits,type Game} from '../src/game.ts';
 function liveBoard({review,...game}:Game){return game}
 export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
@@ -294,10 +294,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
     player.game=recorded(placement,room.coop?player.name:undefined);
     if(room.attack&&placement.cleared.length){
      const rival=room.players.find(p=>p.id!==id);
-     const lines=placement.rows.length+placement.cols.length;
-     if(rival&&!rival.game.over){
-      rival.game.frozen=Math.min(5,(rival.game.frozen??0)+2+lines);
-     }
+     if(rival)rival.game=freezeRival(rival.game,placement);
     }
     player.activity=now();
     if(room.coop){

@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {Trophy,RefreshCw} from 'lucide-react';
+import {Rank} from './Rank';
 
 type Entry={place:number;name:string;rating:number;wins:number;losses:number;draws:number;self:number};
 type Standings={players:Entry[];me:Entry|null;total:number};
@@ -21,7 +22,7 @@ export function Leaderboard({id}:{id:string}){
   void load();const timer=setInterval(()=>{if(document.visibilityState==='visible')void load()},10000);
   return()=>{active=false;controller.abort();clearInterval(timer)};
  },[id,reload]);
- function row(p:Entry,key:string){return <tr key={key} className={p.self?'leader-self':''}><td className={p.place<=3?'leader-medal':''}>{p.place}</td><th scope="row"><span>{p.name}{!!p.self&&<small>ты</small>}</span><small>{p.wins} побед · {p.losses} пораж. · {p.draws} нич.</small></th><td><b>{p.rating.toLocaleString('ru')}</b></td></tr>}
+ function row(p:Entry,key:string){return <tr key={key} className={p.self?'leader-self':''}><td className={p.place<=3?'leader-medal':''}>{p.place}</td><th scope="row"><span>{p.name}{!!p.self&&<small>ты</small>}</span><small>{p.wins} побед · {p.losses} пораж. · {p.draws} нич.</small></th><td><b>{p.rating.toLocaleString('ru')}</b><Rank rating={p.rating}/></td></tr>}
  return <>
   <h2 className="leader-title"><Trophy size={23}/> Лидеры</h2>
   <p>Топ-100 по рейтингу. Попади в таблицу после первой завершённой рейтинговой дуэли.</p>

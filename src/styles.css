@@ -298,3 +298,31 @@ body .modal .rank-details small{color:var(--soft)}
 body .modal .player-link:hover{color:var(--ink)}
 body .modal .player-link:focus-visible{outline:2px solid var(--lime)}
 body .modal .skin-picker button[aria-pressed=true]{border-color:transparent}
+
+/* Translucent tints preserve the underlying panel and selection colors. */
+body {
+ --wash:linear-gradient(135deg,#bded8210,transparent 58%,#53ba9909);
+ --sheen:linear-gradient(120deg,#ffffff22,transparent 48%,#3899611c);
+}
+body:not([data-theme]),body[data-theme=dark] {
+ background:radial-gradient(ellipse at 30% 0%,#233122 0%,transparent 68%),var(--bg);
+}
+body[data-theme=light] {
+ --wash:linear-gradient(135deg,#40cfa010,transparent 52%,#657bea10);
+ --sheen:linear-gradient(120deg,#38f0ac21,transparent 55%,#18347120);
+}
+body[data-theme=neon] {
+ --wash:linear-gradient(135deg,#38ffe813,transparent 48%,#ef43fc15);
+ --sheen:linear-gradient(120deg,#ffffff24,transparent 46%,#8474ff38);
+}
+body[data-theme=space] {
+ --wash:linear-gradient(135deg,#b77aff19,transparent 54%,#538aff17);
+ --sheen:linear-gradient(120deg,#fff1fc30,transparent 48%,#7295ff32);
+}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card,.toast,.nav-button,.rating-badge,.piece-slot,.board,.bot-board,.review-board,.goal,.avatar,.theme-picker button),
+body .modal :is(.mode-grid>button,.profile-numbers>div,.stats-grid>div,.bot-levels button,.invite-card,.skin-picker button,.quick-search) {
+ background-image:var(--wash);
+}
+body .brand-icon,body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(.primary,.chat-send,.review-controls button:nth-child(2),.history-title button[aria-pressed=true]) {
+ background-image:var(--sheen);
+}

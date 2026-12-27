@@ -81,3 +81,15 @@ test('custom sensitivity and lifts affect capture and movement without changing 
  const zero=dragPosition(200,500,2,2,true,board,origin,{gain:.75,touchLift:0,mouseLift:0});assert.equal(zero.top+95,500);
  assert.deepEqual(dragPosition(240,400,2,2,true,board,origin,settings),moved);
 });
+
+test('snap tolerates overshoot, respects occupied cells and stabilizes the preview',async()=>{
+ const {snapTarget}=await import('../src/drag.ts');
+ const square=(x,y)=>x<=6&&y<=6;
+ assert.equal(snapTarget(6.78,6,null,square),54);
+ assert.equal(snapTarget(-.72,0,null,square),0);
+ assert.equal(snapTarget(7,6,54,square),null);
+ assert.equal(snapTarget(3.2,2,null,x=>x===4),20);
+ assert.equal(snapTarget(3,2,null,x=>x===4),null);
+ assert.equal(snapTarget(3.55,2,19,square),19);
+ assert.equal(snapTarget(3.65,2,19,square),20);
+});

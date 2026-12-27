@@ -33,3 +33,19 @@ export function smoothDragPose(current:DragPose,target:DragPose,elapsedMs:number
  const alpha=-Math.expm1(-Math.max(0,Math.min(elapsedMs,50))/45);
  return {x:current.x+(target.x-current.x)*alpha,y:current.y+(target.y-current.y)*alpha,figureX:current.figureX+(target.figureX-current.figureX)*alpha,figureY:current.figureY+(target.figureY-current.figureY)*alpha};
 }
+
+// Keep the preview stable near grid boundaries and forgive small misses.
+export function snapTarget(x:number,y:number,previous:number|null,fits:(x:number,y:number)=>boolean){
+ if(previous!==null){
+  const col=previous%8,row=Math.floor(previous/8);
+  if(Math.abs(x-col)<=.58&&Math.abs(y-row)<=.58&&fits(col,row))return previous;
+ }
+ let best:number|null=null,distance=.86**2;
+ for(let row=Math.max(0,Math.floor(y));row<=Math.min(7,Math.ceil(y));row++){
+  for(let col=Math.max(0,Math.floor(x));col<=Math.min(7,Math.ceil(x));col++){
+   const delta=(x-col)**2+(y-row)**2;
+   if(delta<=distance&&fits(col,row)){best=row*8+col;distance=delta}
+  }
+ }
+ return best;
+}

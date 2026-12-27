@@ -1,6 +1,8 @@
+import {recorded} from '../src/review.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID,randomInt} from 'node:crypto';
 import {fresh,resolvePlacement,buildSequence,fits,type Game} from '../src/game.ts';
+function liveBoard({review,...game}:Game){return game}
 export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
@@ -86,7 +88,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
  function chatView(code:string,room:Room,id:string){const key=room.dailyDate?'DAILY:'+room.dailyDate:code.toUpperCase();return (chats.get(key)??[]).filter(m=>m.round===(room.round??1)).map(({sender,...message})=>({...message,mine:sender===id}));}
  function signalView(code:string,room:Room){return [...(signals.get(code.toUpperCase())?.values()??[])].filter(v=>!room.finished&&v.round===(room.round??1)&&v.revision===(room.revision??0)&&v.expires>now());}
  function view(room:Room,id:string,code:string){const mine=room.players.find(p=>p.id===id);
-  return {...room,idleDeadline:mine?deadline(room,mine):null,chat:chatView(code,room,id),signals:room.coop?signalView(code,room):undefined,round:room.round??1,coopBest:room.coop?coopBest(room):undefined,myTurn:!!room.coop&&room.players[room.nextPlayer??0]?.id===id&&!room.finished,teamScores:room.teamBattle?teamScores(room):undefined,isHost:room.players[0]?.id===id,serverTime:now(),players:room.players.map((p,i)=>({...p,id:p.id===id?id:(room.race||room.teamBattle)?'opponent-'+i:'opponent',place:room.race?racePlace(room,p):undefined,rating:room.ratingAfter?.[i]??profile(p.id).rating,ratingDelta:room.ratingDeltas?.[i]})),winner:room.teamBattle?(room.winnerTeam==null?null:room.players.find(p=>p.id===id)?.team===room.winnerTeam?'you':'opponent'):room.winner===id?'you':room.winner?'opponent':null};}
+  return {...room,idleDeadline:mine?deadline(room,mine):null,chat:chatView(code,room,id),signals:room.coop?signalView(code,room):undefined,round:room.round??1,coopBest:room.coop?coopBest(room):undefined,myTurn:!!room.coop&&room.players[room.nextPlayer??0]?.id===id&&!room.finished,teamScores:room.teamBattle?teamScores(room):undefined,isHost:room.players[0]?.id===id,serverTime:now(),players:room.players.map((p,i)=>({...p,game:room.finished?p.game:liveBoard(p.game),id:p.id===id?id:(room.race||room.teamBattle)?'opponent-'+i:'opponent',place:room.race?racePlace(room,p):undefined,rating:room.ratingAfter?.[i]??profile(p.id).rating,ratingDelta:room.ratingDeltas?.[i]})),winner:room.teamBattle?(room.winnerTeam==null?null:room.players.find(p=>p.id===id)?.team===room.winnerTeam?'you':'opponent'):room.winner===id?'you':room.winner?'opponent':null};}
  function read(code:unknown){if(typeof code!=='string'||!/^[A-F0-9]{8}$/i.test(code))throw new ApiError('Проверьте код комнаты');const row=db.prepare('SELECT data,created FROM rooms WHERE code=?').get(code.toUpperCase()) as {data:string;created:number}|undefined;if(!row)throw new ApiError('Комната не найдена',404);if(now()-row.created>86400000)throw new ApiError('Срок комнаты истёк. Создайте новую.',410);const room=JSON.parse(row.data) as Room;if(room.dailyDate&&!room.finished&&room.dailyDate!==today()){room.finished=true;room.end=now();room.endReason='time';saveRoom(code.toUpperCase(),room);}if(expireIdle(room))saveRoom(code.toUpperCase(),room);if(room.mode==='time'&&!room.finished&&room.start!==null&&now()>=room.start+(room.duration??60)*1000){finish(room,'time');room.end=room.start+(room.duration??60)*1000;saveRoom(code.toUpperCase(),room);}schedule(code.toUpperCase(),room);return room;}
  function playerName(name:unknown){return typeof name==='string'?name.trim().slice(0,20)||'Игрок':'Игрок';}
  function groupRoom(room:Room){return !!(room.coop||room.teamBattle||room.race);}
@@ -273,7 +275,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
     const {slot,x,y,score}=input;
     if(![slot,x,y,score].every(Number.isInteger)||slot!<0||slot!>2||x!<0||x!>7||y!<0||y!>7||score!==player.game.score)throw new ApiError('Обновляем состояние игры',409);
     const placement=resolvePlacement(player.game,room.seed,slot!,x!,y!,room.sequence);
-    player.game=placement.game;
+    player.game=recorded(placement,room.coop?player.name:undefined);
     if(room.attack&&placement.cleared.length){
      const rival=room.players.find(p=>p.id!==id);
      const lines=placement.rows.length+placement.cols.length;

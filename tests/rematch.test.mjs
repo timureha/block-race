@@ -121,3 +121,19 @@ test('rematching an old room renews its lifetime without deleting the room or re
 test('declining a rematch closes the room for the remaining player',()=>{
  const game=setup();try{game.finish();assert.equal(game.post(0,{action:'rematch',round:1,ready:true}).status,200);assert.equal(game.post(1,{action:'resign',round:1}).status,200);const other=game.read(0);assert.equal(other.rematchClosed,true);assert.equal(other.players[1].left,true);assert.equal(game.post(0,{action:'rematch',round:1,ready:true}).status,409);}finally{game.db.close()}
 });
+
+test('only finished rooms expose replays and a rematch starts clean',()=>{
+ const s=setup();
+ try{
+  s.edit(room=>{room.players[0].game.pieces=[0,0,0]});
+  assert.equal(s.post(0,{action:'move',slot:0,x:2,y:2,score:0}).status,200);
+  assert.equal(s.read(1).players[0].game.review,undefined);
+  assert.ok(s.finish().body.finished);
+  const review=s.read(1).players[0].game.review;
+  assert.equal(review.moves,2);
+  assert.deepEqual(review.frames[0].placed,[18]);
+  for(const i of [0,1])s.post(i,{action:'rematch',round:1,ready:true});
+  assert.equal(s.read().round,2);
+  s.advance(5000);assert.equal(s.finish().body.players[0].game.review.moves,1);
+ }finally{s.db.close()}
+});

@@ -58,3 +58,33 @@ test('drag preview matches frozen and normal streak and full clear scoring',()=>
   assert.equal(game.score,200);
  }
 });
+
+import {recorded,frameBoard} from '../src/review.ts';
+test('replay keeps the last eight placements and totals across an endless save',()=>{
+ let game=fresh(11,true);
+ for(let i=0;i<10;i++){
+  game.pieces=[0,0,0];
+  const placement=resolvePlacement(game,11,0,i%8,0);
+  game=recorded(placement);
+ }
+ assert.equal(game.review.frames.length,8);
+ assert.equal(game.review.moves,10);
+ assert.equal(game.review.lines,1);
+ assert.equal(game.review.bestStreak,1);
+ assert.equal(game.review.bestGain,651);
+ const store=mock();
+ saveEndless({seed:11,started:1,game},store);
+ assert.deepEqual(readEndless(store).game.review,game.review);
+});
+test('replay reconstructs intersecting lines before and after the clear',()=>{
+ const game=fresh(3,true);
+ game.pieces=[0,0,0];
+ for(let i=1;i<8;i++)game.board[i]=game.board[i*8]=1;
+ const placement=resolvePlacement(game,3,0,0,0);
+ const review=recorded(placement,'Маша').review;
+ assert.equal(review.lines,2);
+ assert.equal(review.frames[0].actor,'Маша');
+ assert.deepEqual(frameBoard(review.frames[0],false),placement.beforeClear);
+ assert.deepEqual(frameBoard(review.frames[0],true),placement.game.board);
+ assert.equal(game.review,undefined);
+});

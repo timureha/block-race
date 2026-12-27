@@ -145,3 +145,17 @@ test('cooperative invitations create or reuse an endless room with a shared boar
   const room=s.rooms('GET',a,{code}).body;assert.equal(room.coop,true);assert.equal(room.mode,'endless');assert.deepEqual(room.players[0].game,room.players[1].game);
  }finally{s.db.close()}}
 });
+
+test('friend identity survives absence and rename and distinguishes namesakes',()=>{
+ const {beat,advance,db}=setup();
+ const before=beat(a).body.players.find(p=>p.name==='Борис');
+ assert.ok(before.friendId);
+ assert.notEqual(before.friendId,b);
+ advance(600000);
+ assert.equal(beat(a).body.players.length,0);
+ beat(b,'Ник');beat(c,'Ник');
+ const ids=beat(a).body.players.map(p=>p.friendId);
+ assert.equal(new Set(ids).size,2);
+ assert.ok(ids.includes(before.friendId));
+ db.close();
+});

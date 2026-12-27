@@ -1,7 +1,7 @@
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {createRoomService} from './rooms.ts';
 
-type Presence={key:string;name:string;seen:number;available:boolean;room?:string;lastInvite:number};
+type Presence={key:string;friendId:string;name:string;seen:number;available:boolean;room?:string;lastInvite:number};
 type Invite={id:string;from:string;to:string;coop:boolean;teamBattle:boolean;race:boolean;room?:string;ranked:boolean;mode:'score'|'time'|'endless';target:number;duration:number;expires:number;status:'pending'|'accepted'|'declined'|'cancelled'|'expired';code?:string;acks:Set<string>};
 type Input={action?:unknown;name?:unknown;available?:unknown;room?:unknown;to?:unknown;invite?:unknown;coop?:unknown;teamBattle?:unknown;race?:unknown;ranked?:unknown;mode?:unknown;target?:unknown;duration?:unknown};
 const ONLINE_TTL=30000,INVITE_TTL=60000;
@@ -48,7 +48,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
  }
  function snapshot(id:string){
   const q=searches.get(id),code=matches.get(id);
-  return {quickMatch:code?{status:'matched',code}:q?{status:'searching',since:q.since,range:range(q.since),ranked:q.ranked}:null,serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,name:p.name,available:!active(p,key)&&!searches.has(key)&&!matches.has(key)})),
+  return {quickMatch:code?{status:'matched',code}:q?{status:'searching',since:q.since,range:range(q.since),ranked:q.ranked}:null,serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,friendId:p.friendId,name:p.name,available:!active(p,key)&&!searches.has(key)&&!matches.has(key)})),
    invitations:[...invites.values()].filter(i=>(i.from===id||i.to===id)&&!i.acks.has(id)).map(i=>({id:i.id,direction:i.from===id?'outgoing':'incoming',name:people.get(i.from===id?i.to:i.from)?.name??'Игрок',recipient:i.from===id?people.get(i.to)?.key:undefined,coop:i.coop,teamBattle:i.teamBattle,race:i.race,ranked:i.ranked,mode:i.mode,target:i.target,duration:i.duration,expires:i.expires,status:i.status,code:i.status==='accepted'?i.code:undefined}))};
  }
  return function handle(method:string,id:string,input:Input){
@@ -56,7 +56,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   if(method!=='POST')return fail(405,'Метод не поддерживается');
   clean();
   if(input.action==='heartbeat'){
-   let p=people.get(id);if(!p){p={key:randomUUID(),name:'Игрок',seen:now(),available:true,lastInvite:-Infinity};people.set(id,p);}
+   let p=people.get(id);if(!p){p={key:randomUUID(),friendId:createHash('sha256').update('block-race:friend:'+id).digest('hex'),name:'Игрок',seen:now(),available:true,lastInvite:-Infinity};people.set(id,p);}
    p.seen=now();p.name=typeof input.name==='string'?input.name.trim().slice(0,20)||'Игрок':'Игрок';p.available=input.available===true;
    if(typeof input.room==='string'&&/^[A-F0-9]{8}$/i.test(input.room)){
     const r=roomApi('GET',id,{code:input.room});if(r.status===200&&'finished' in r.body&&!r.body.finished)p.room=input.room;

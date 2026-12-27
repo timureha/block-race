@@ -129,3 +129,18 @@ html,body{touch-action:pan-x pan-y}
 .leader-table td .rank-badge{display:flex;justify-content:flex-end;margin-top:3px;font-size:10px}
 .bot-mini-score>small{display:block;max-width:145px;line-height:1.15}
 @media(max-width:350px),(max-height:480px){.compact-app .bot-mini-hud{gap:4px}.bot-mini-score .rank-badge{font-size:10px}.compact-app .score-line.has-bot{gap:4px}.bot-mini-score>small .rank-badge svg{display:none}}
+
+.friend-tabs.targets{display:grid;grid-template-columns:1fr 1fr}
+.online-list .online-player{gap:6px;padding:8px}
+.online-player button.friend-star{display:grid;place-items:center;width:34px;height:38px;flex:none;padding:0;background:transparent;color:#a6b0ca;border:0}
+.friend-star[aria-pressed=true] svg{color:#ffd671;fill:currentColor}
+.presence-dot.offline{background:#82889b;box-shadow:none}
+.skin-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.skin-picker button{background:#202942;border:1px solid #495577;border-radius:12px;padding:8px 0;color:white;font-size:12px}
+.skin-picker button[aria-pressed=true]{border-color:#65efd2;background:#21414c}
+.skin-picker span{display:flex;justify-content:center;gap:2px;margin-bottom:5px}
+.skin-picker i{width:20px;height:20px}
+:root{--original-green:var(--block-green);--original-purple:var(--block-purple);--original-yellow:var(--block-yellow);--original-blue:var(--block-blue);--original-red:var(--block-red)}
+[data-skin=classic]{--block-green:url("./skins/classic/green.png");--block-purple:url("./skins/classic/purple.png");--block-yellow:url("./skins/classic/yellow.png");--block-blue:url("./skins/classic/blue.png");--block-red:url("./skins/classic/red.png")}
+[data-skin=bright]{--block-green:url("./skins/bright/green.png");--block-purple:url("./skins/bright/purple.png");--block-yellow:url("./skins/bright/yellow.png");--block-blue:url("./skins/bright/blue.png");--block-red:url("./skins/bright/red.png")}
+[data-skin=default]{--block-green:var(--original-green);--block-purple:var(--original-purple);--block-yellow:var(--original-yellow);--block-blue:var(--original-blue);--block-red:var(--original-red)}

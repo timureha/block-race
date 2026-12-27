@@ -4,7 +4,7 @@ import {readBotHistory,type BotRecord} from './botHistory';
 
 type Entry={code:string;round:number;mode:string;score:number;opponentScore:number;place:number|null;players:number;result:string;ended:number;reason:string|null};
 type Data={totals:{matches:number;totalScore:number;bestScore:number;wins:number;losses:number;draws:number};modes:{mode:string;matches:number}[];history:Entry[]};
-const modes:Record<string,string>={friendly:'Дружеская дуэль',ranked:'Рейтинговая дуэль',race:'Гонка',team:'Командный бой',coop:'Товарищество',daily:'Испытание дня'};
+const modes:Record<string,string>={attack:'Дуэль с атаками',friendly:'Дружеская дуэль',ranked:'Рейтинговая дуэль',race:'Гонка',team:'Командный бой',coop:'Товарищество',daily:'Испытание дня'};
 const outcome=(e:Entry)=>e.result==='win'?'Победа':e.result==='loss'?'Поражение':e.result==='draw'?'Ничья':e.result==='left'?'Выход':e.place?`${e.place}-е место`:'Завершено';
 
 export function Statistics({id,records}:{id:string;records:TrainingRecords}){

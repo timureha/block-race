@@ -159,3 +159,40 @@ test('friend identity survives absence and rename and distinguishes namesakes',(
  assert.ok(ids.includes(before.friendId));
  db.close();
 });
+
+test('attack invite starts an unrated timed duel, freezes stack and only reduce bonuses',()=>{
+ const s=setup();
+ try{
+  s.call(a,{action:'invite',to:s.bkey,attack:true,mode:'time',duration:60});
+  const invite=s.beat(b,'Борис').body.invitations[0];
+  assert.equal(invite.attack,true);
+  const code=s.call(b,{action:'accept',invite:invite.id}).body.invitations[0].code;
+  const read=()=>JSON.parse(s.db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+  const room=read();
+  assert.ok(room.attack&&!room.ranked);
+  for(const p of room.players){
+   p.game.pieces=[0,0,0];
+   p.game.board.fill(1,1,8);
+   p.game.board.fill(1,9,16);
+   p.game.board[20]=1;
+  }
+  s.db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
+  s.advance(5000);
+  function place(id,slot,score){
+   const response=s.rooms('POST',id,{action:'move',code,slot,x:0,y:slot,score});
+   assert.equal(response.status,200);
+   return read().players.map(p=>p.game);
+  }
+  const first=place(a,0,0);
+  assert.equal(first[0].score,151);
+  assert.equal(first[1].frozen,3);
+  assert.equal(place(a,1,151)[1].frozen,5);
+  const counter=place(b,0,0);
+  assert.equal(counter[1].score,76);
+  assert.equal(counter[1].frozen,4);
+  assert.equal(counter[0].frozen,3);
+  const normal=place(a,2,counter[0].score);
+  assert.equal(normal[0].score,counter[0].score+1);
+  assert.equal(normal[0].frozen,2);
+ }finally{s.db.close()}
+});

@@ -29,7 +29,7 @@ function buildShapes(){
  return shapes;
 }
 export const SHAPES=buildShapes();
-export type Game = { board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number };
+export type Game = { frozen?:number; board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number };
 export type TrainingMode='endless'|'score'|'time';
 export const CLEAR_BONUS=50,ALL_CLEAR_BONUS=500;
 export function soloFinished(game:Game,mode:TrainingMode,target:number,timeExpired=false){return game.over||(mode==='time'?timeExpired:mode==='score'&&game.score>=target);}
@@ -49,8 +49,10 @@ export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:nu
  const allClear=cleared.length>0&&board.every(cell=>cell===0);
  const clearBonus=cleared.length?CLEAR_BONUS:0,allClearBonus=allClear?ALL_CLEAR_BONUS:0;
  const streak=cleared.length?(game.streak??0)+1:0,streakBonus=Math.min(100,Math.max(0,streak-1)*10);
- const gained=SHAPES[shape].length+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus+streakBonus;
- return {game:{...game,board,pieces,turn,over,score:game.score+gained,streak},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus,allClearBonus,streakBonus};
+ const bonus=(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus+streakBonus;
+ const frozen=game.frozen??0;
+ const gained=SHAPES[shape].length+(frozen?Math.floor(bonus/2):bonus);
+ return {game:{...game,...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
 }
 export type Placement = ReturnType<typeof resolvePlacement>;
 export function move(game:Game,seed:number,slot:number,x:number,y:number,sequence?:number[][]):Game {return resolvePlacement(game,seed,slot,x,y,sequence).game;}

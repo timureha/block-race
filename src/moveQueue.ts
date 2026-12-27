@@ -14,7 +14,9 @@ export class MoveQueue<T>{
   if(this.cancelled)return;
   try{result=await this.options.read()}catch{this.options.error();await this.options.wait();continue}
   if(this.cancelled)return;
-  if(this.options.game(result).score<current.after.score){
+  // Every accepted placement awards at least one point. An attack may
+  // have reduced the predicted bonus while the request was in flight.
+  if(this.options.game(result).score<=current.score){
    if((error as {rejected?:boolean}).rejected){this.pending=[];this.options.accept(result,null);this.options.error();return}
    this.options.error();await this.options.wait();continue;
   }

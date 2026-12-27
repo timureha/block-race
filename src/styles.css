@@ -144,3 +144,6 @@ html,body{touch-action:pan-x pan-y}
 [data-skin=classic]{--block-green:url("./skins/classic/green.png");--block-purple:url("./skins/classic/purple.png");--block-yellow:url("./skins/classic/yellow.png");--block-blue:url("./skins/classic/blue.png");--block-red:url("./skins/classic/red.png")}
 [data-skin=bright]{--block-green:url("./skins/bright/green.png");--block-purple:url("./skins/bright/purple.png");--block-yellow:url("./skins/bright/yellow.png");--block-blue:url("./skins/bright/blue.png");--block-red:url("./skins/bright/red.png")}
 [data-skin=default]{--block-green:var(--original-green);--block-purple:var(--original-purple);--block-yellow:var(--original-yellow);--block-blue:var(--original-blue);--block-red:var(--original-red)}
+
+.board-wrap.frost .board{outline:2px solid #85eaff;box-shadow:0 0 16px #47cfff88}
+.ice-count{font-style:normal;color:#85eaff;letter-spacing:0;font-weight:800}

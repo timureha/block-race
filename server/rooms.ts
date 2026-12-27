@@ -1,4 +1,5 @@
 import {rankedPrize,winRun} from '../src/streaks.ts';
+import {publicId} from './publicId.ts';
 import {goldAt} from '../src/gold.ts';
 import {recorded} from '../src/review.ts';
 import {DatabaseSync} from 'node:sqlite';
@@ -8,7 +9,7 @@ function liveBoard({review,...game}:Game){return game}
 export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=Date.now){
@@ -50,10 +51,27 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
   return {round:p.round,...(p.shape!==undefined?{shape:p.shape,figureX:p.figureX,figureY:p.figureY}:{}),x:p.x,y:p.y,slot:p.slot,revision:p.revision,seq:p.seq,ttl:1200-(now()-p.updated)};
  }
 
- function profile(id:string,name?:string):Rating{db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id);if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
+ db.exec('CREATE TABLE IF NOT EXISTS public_profiles (id TEXT PRIMARY KEY, publicId TEXT UNIQUE NOT NULL, endlessBest INTEGER DEFAULT 0, badges INTEGER DEFAULT 0)');
+ const register=db.prepare('INSERT OR IGNORE INTO public_profiles(id,publicId) VALUES (?,?)');
+ for(const row of db.prepare('SELECT id FROM ratings WHERE id NOT IN (SELECT id FROM public_profiles)').all() as {id:string}[])register.run(row.id,publicId(row.id));
+
+ function publicProfile(viewer:string,key:unknown){
+  if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))throw new ApiError('Некорректный профиль');
+  const row=db.prepare('SELECT id,name,rating,wins,losses,draws,endlessBest,badges FROM ratings JOIN public_profiles USING(id) WHERE publicId=?').get(key);
+  if(!row)throw new ApiError('Профиль недоступен',404);
+  const {id:privateId,...info}=row;
+  const target=String(privateId);
+  const versus=viewer===target?null:db.prepare(`SELECT COUNT(*) AS matches,
+   COALESCE(SUM(a.result='win'),0) AS wins,COALESCE(SUM(a.result='loss'),0) AS losses,
+   COALESCE(SUM(a.result='draw'),0) AS draws
+   FROM match_history a JOIN match_history b USING(code,round)
+   WHERE a.id=? AND b.id=? AND a.mode IN ('friendly','ranked','attack','mixed','gold')`).get(viewer,target);
+  return {...info,onlineWins:streak(target).wins.length,rankedWins:streak(target,true).wins.length,versus};
+ }
+ function profile(id:string,name?:string):Rating{if(db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id).changes)register.run(id,publicId(id));if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
  function leaderboard(id:string){
   const ranked='WITH ranked AS (SELECT id,name,rating,wins,losses,draws,RANK() OVER (ORDER BY rating DESC) AS place FROM ratings WHERE wins+losses+draws>0) ';
-  const fields='place,name,rating,wins,losses,draws,id=? AS self';
+  const fields='place,name,rating,wins,losses,draws,id=? AS self,(SELECT publicId FROM public_profiles WHERE id=ranked.id) AS publicId';
   const players=db.prepare(ranked+'SELECT '+fields+' FROM ranked ORDER BY rating DESC,wins DESC,id LIMIT 100').all(id);
   const me=db.prepare(ranked+'SELECT '+fields+' FROM ranked WHERE id=?').get(id,id)??null;
   const {total}=db.prepare('SELECT COUNT(*) AS total FROM ratings WHERE wins+losses+draws>0').get() as {total:number};
@@ -80,7 +98,9 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
  }
  function historyMode(room:Room){return room.dailyDate?'daily':room.coop?'coop':room.teamBattle?'team':room.race?'race':room.gold?(room.attack?'mixed':'gold'):room.attack?'attack':room.ranked?'ranked':'friendly';}
  function archiveRoom(code:string,room:Room){if(room.start===null)return;storeReplay(code,room);const mode=historyMode(room),round=room.round??1,ended=room.end??now();for(const p of room.players){if(!room.finished&&!p.left)continue;const place=room.race?racePlace(room,p):null,opponentScore=room.teamBattle?teamScores(room)[p.team===0?1:0]:room.players.filter(q=>q.id!==p.id).reduce((max,q)=>Math.max(max,q.game.score),0);const result=p.left&&!room.finished?'left':room.coop||room.dailyDate?'finished':room.race?place===1?'win':'place':room.teamBattle?room.winnerTeam===null?'draw':room.winnerTeam===p.team?'win':'loss':room.winner===null?'draw':room.winner===p.id?'win':'loss';db.prepare('INSERT OR IGNORE INTO match_history(code,round,id,mode,score,opponent_score,place,players,result,ended,reason) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(code,round,p.id,mode,p.game.score,opponentScore,place,room.players.length,result,ended,room.endReason??null);}}
- function playerHistory(id:string){const rows=db.prepare('SELECT code,round,mode,score,opponent_score AS opponentScore,place,players,result,ended,reason,EXISTS(SELECT 1 FROM match_replays r WHERE r.code=match_history.code AND r.round=match_history.round) AS replay FROM match_history WHERE id=? ORDER BY ended DESC,code DESC,round DESC LIMIT 50').all(id);const totals=db.prepare("SELECT COUNT(*) AS matches,COALESCE(SUM(score),0) AS totalScore,COALESCE(MAX(score),0) AS bestScore,COALESCE(SUM(result='win'),0) AS wins,COALESCE(SUM(result='loss'),0) AS losses,COALESCE(SUM(result='draw'),0) AS draws FROM match_history WHERE id=?").get(id);const modes=db.prepare('SELECT mode,COUNT(*) AS matches FROM match_history WHERE id=? GROUP BY mode').all(id);return {totals,modes,history:rows};}
+ function playerHistory(id:string){const rows=db.prepare('SELECT code,round,mode,score,opponent_score AS opponentScore,place,players,result,ended,reason,EXISTS(SELECT 1 FROM match_replays r WHERE r.code=match_history.code AND r.round=match_history.round) AS replay FROM match_history WHERE id=? ORDER BY ended DESC,code DESC,round DESC LIMIT 50').all(id);const totals=db.prepare("SELECT COUNT(*) AS matches,COALESCE(SUM(score),0) AS totalScore,COALESCE(MAX(score),0) AS bestScore,COALESCE(SUM(result='win'),0) AS wins,COALESCE(SUM(result='loss'),0) AS losses,COALESCE(SUM(result='draw'),0) AS draws FROM match_history WHERE id=?").get(id);const modes=db.prepare('SELECT mode,COUNT(*) AS matches FROM match_history WHERE id=? GROUP BY mode').all(id);const participants=db.prepare('SELECT name,publicId FROM match_history JOIN ratings USING(id) JOIN public_profiles USING(id) WHERE code=? AND round=? AND id<>? ORDER BY name');
+  const history=rows.map(row=>({...row,participants:participants.all(row.code,row.round,id)}));
+  return {totals,modes,history};}
  for(const row of db.prepare('SELECT code,data FROM rooms').all() as {code:string;data:string}[]){try{const room=JSON.parse(row.data) as Room;if(room.finished||room.players.some(p=>p.left))archiveRoom(row.code,room);}catch{}}
  function saveRoom(code:string,room:Room){
   db.exec('BEGIN IMMEDIATE');
@@ -169,6 +189,14 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
     const seed=dailySeed(day),sequence=buildSequence(seed,10000),room:Room={dailyDate:day,seed,sequence,target:1000000000,mode:'endless',players:[{id,name:playerName(input.name),game:fresh(seed,false,sequence)}],start:now(),end:null,winner:null,finished:false};
     db.exec('BEGIN IMMEDIATE');try{db.prepare('INSERT INTO daily_runs(day,id,code,name) VALUES (?,?,?,?)').run(day,id,code,playerName(input.name));db.prepare('INSERT INTO rooms(code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
     return {status:200,body:{code,...view(room,id,code)}};
+   }
+   if(input.action==='public-profile')return {status:200,body:publicProfile(id,input.publicId)};
+   if(input.action==='sync-progress'){
+    const {endlessBest,badges}=input;
+    if(typeof endlessBest!=='number'||!Number.isSafeInteger(endlessBest)||endlessBest<0||typeof badges!=='number'||!Number.isInteger(badges)||badges<0||badges>1023)throw new ApiError('Некорректный прогресс');
+    profile(id);
+    db.prepare('UPDATE public_profiles SET endlessBest=MAX(endlessBest,?),badges=badges | ? WHERE id=?').run(endlessBest,badges,id);
+    return {status:200,body:{ok:true}};
    }
    if(input.action==='profile'){
     const base=profile(id,input.name);

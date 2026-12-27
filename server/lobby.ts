@@ -1,4 +1,5 @@
-import {randomUUID,createHash} from 'node:crypto';
+import {publicId} from './publicId.ts';
+import {randomUUID} from 'node:crypto';
 import {createRoomService} from './rooms.ts';
 
 type Presence={key:string;friendId:string;name:string;seen:number;available:boolean;room?:string;lastInvite:number};
@@ -56,7 +57,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   if(method!=='POST')return fail(405,'Метод не поддерживается');
   clean();
   if(input.action==='heartbeat'){
-   let p=people.get(id);if(!p){p={key:randomUUID(),friendId:createHash('sha256').update('block-race:friend:'+id).digest('hex'),name:'Игрок',seen:now(),available:true,lastInvite:-Infinity};people.set(id,p);}
+   let p=people.get(id);if(!p){p={key:randomUUID(),friendId:publicId(id),name:'Игрок',seen:now(),available:true,lastInvite:-Infinity};people.set(id,p);roomApi('POST',id,{action:'profile',name:typeof input.name==='string'?input.name:'Игрок'});}
    p.seen=now();p.name=typeof input.name==='string'?input.name.trim().slice(0,20)||'Игрок':'Игрок';p.available=input.available===true;
    if(typeof input.room==='string'&&/^[A-F0-9]{8}$/i.test(input.room)){
     const r=roomApi('GET',id,{code:input.room});if(r.status===200&&'finished' in r.body&&!r.body.finished)p.room=input.room;

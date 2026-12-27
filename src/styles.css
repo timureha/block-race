@@ -220,26 +220,81 @@ html,body{touch-action:pan-x pan-y}
 .theme-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
 .theme-picker button{display:grid;gap:6px;justify-items:center;border:1px solid var(--line);color:inherit;background:transparent;padding:8px 0;border-radius:11px;font-size:12px}
 .theme-picker button[aria-pressed=true]{border-color:var(--lime);font-weight:800}
-.theme-picker i{width:75%;height:22px;border:1px solid #9996;border-radius:6px}
-.palette-dark{background:linear-gradient(115deg,#121813 65%,#c5ee78 65%)}
-.palette-light{background:linear-gradient(115deg,#fff 65%,#007964 65%)}
-.palette-neon{background:linear-gradient(115deg,#101428 44%,#ff49d9 44% 64%,#4dfff0 64%)}
-.palette-space{background:radial-gradient(circle at 30% 45%,white 1px,transparent 2px),linear-gradient(120deg,#121832,#8449be)}
 body[data-theme=neon]{--bg:#060b19;--panel:#13132c;--line:#463978;--lime:#58ffe0;--tile:#22234a;--surface:#101329;background:radial-gradient(ellipse at 50% 30%,#272050,transparent 72%),var(--bg)}
 body[data-theme=space]{--bg:#0e1028;--panel:#24203f;--line:#53467d;--lime:#dabaff;--tile:#352e57;--surface:#161431;background:radial-gradient(1px 1px at 15px 28px,#fff9,transparent) 0 0/63px 89px,radial-gradient(1.5px 1.5px at 45px 70px,#bbe8ff,transparent) 0 0/137px 121px,radial-gradient(ellipse at 8% 30%,#4f2a76,transparent 60%),radial-gradient(ellipse at 96% 80%,#183971,transparent 55%),var(--bg)}
 body[data-theme=light]{--bg:#eff4f6;--panel:#fff;--line:#c3d4d7;--lime:#006b56;--tile:#dce7eb;--surface:#fff;--muted:#526469;color:#142e38;background:linear-gradient(#ecf7f5,#f5f6fb);color-scheme:light}
-body:is([data-theme=neon],[data-theme=space],[data-theme=light]) :is(.modal,.chat-panel,.board-overlay,.rating-badge,.nav-button,.avatar,.piece-slot,.goal,.bot-board,.review-board,.board,.mode-grid>button,.modal input,.targets button,.bot-levels button,.chat-message,.chat-panel input,.duel-mods label,.match-history article,.bot-mods,.stats-grid>div,.online-player,.invite-card,.bot-mini-hud,.quick-search,.leader-me,.review-controls button:not(:nth-child(2))){background:var(--surface);border-color:var(--line)}
-body:is([data-theme=neon],[data-theme=space],[data-theme=light]) :is(.cell.c0:not(.ghost),.bot-board i.c0,.review-board i.c0){background:var(--tile)}
-body:is([data-theme=neon],[data-theme=space],[data-theme=light]) :is(.targets button.chosen,.bot-levels button.chosen,.duel-mods label:has(:checked),.piece-slot.selected){border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}
+
+/* The PNGs already contain shaped corners and transparent padding. */
+.shape i,.skin-picker i,.drag-piece i,.partner-drag-piece i,.bot-mini-board .bot-drag-piece i,
+.bot-board i:not(.c0),.review-board i:not(.c0){border-radius:0;outline:none}
+.review-board i.latest{outline:2px solid white;outline-offset:-2px;border-radius:10%}
+body{--ink:#f2f4ee;--soft:#bfcbba;--surface:#161d17;--tile:#303a2e;--hover:#303c29;--accent-ink:#17220d;--warn:#ffd497;--danger:#ffabab;--shade:#070c09b8}
+body[data-theme=light]{--surface:#eff5f6;--tile:#dce7eb;--ink:#152e3a;--soft:#435d69;--hover:#d9ede9;--accent-ink:#fff;--warn:#804200;--danger:#af2430;--shade:#16323d65}
+body[data-theme=neon]{--panel:#181632;--surface:#100f26;--tile:#25214b;--hover:#30245a;--ink:#faf7ff;--muted:#c0b9e8;--soft:#d1c9f6;--shade:#08051cd9}
+body[data-theme=space]{--panel:#242040;--surface:#171633;--tile:#352e57;--hover:#403068;--ink:#f7f5ff;--muted:#c6c2e8;--soft:#dad6f9;--shade:#0b0b23c9}
+body{color:var(--ink)}
+.theme-picker button{background:var(--surface);color:var(--soft);border:0;gap:7px;min-height:60px}
+.theme-picker svg{color:var(--soft)}
+.theme-picker button[aria-pressed=true],body .modal .skin-picker button[aria-pressed=true]{background:var(--hover);box-shadow:inset 0 0 0 1.5px var(--lime);color:var(--ink)}
+.theme-picker button[aria-pressed=true] svg{color:var(--lime)}
+body :is(.modal-backdrop,.chat-backdrop,.idle-backdrop,.recovery-backdrop),dialog.player-card::backdrop{background:var(--shade);backdrop-filter:blur(7px)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card,.invite-notification,.toast,.game-top .reaction-picker,.game-top .reaction-bubble){background:var(--panel);color:var(--ink);border-color:var(--line)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(p,label,small,.leader-toolbar,.review-stats,.stats-grid span,.review-phase,.chat-messages>p,.invite-card span,.bot-levels span,.duel-mods span,.rank-details small){color:var(--soft)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(h2,h3,b,strong,.icon,.secondary,.text-button:not(.chosen),.duel-mods b,.review-stats b){color:var(--ink)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(.text-button:not(.secondary),.rating-number,.leader-medal,.stats-grid b,.profile-numbers b,.unlocked b,.is-ready b,.review-caption b,.leader-self td b,.rematch-status){color:var(--lime)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(.secondary,.control-settings,.leader-scroll,.rematch-panel,.leader-table td,.leader-table th){border-color:var(--line)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(.player-search,.team-card,.invite-card,.ready-players>div,.online-player,.quick-search,.match-history article,.stats-grid>div,.bot-mods,.profile-numbers>div,.duel-mods label,.mode-grid>button,.targets button,.bot-levels button,.chat-message,.skin-picker button,.match-review select,.review-controls button,.history-title button,input:not([type=checkbox],[type=range])){background:var(--surface);border-color:var(--line);color:var(--ink)}
+body .modal .leader-table thead th{background:var(--surface);color:var(--soft)}
+body .modal .leader-self,body .chat-panel .chat-message.own,body .modal .mode-grid>button:hover{background:var(--hover)}
+body .modal :is(.targets button.chosen,.bot-levels button.chosen,.duel-mods label:has(:checked)){background:var(--hover);border-color:var(--lime)}
+body .modal :is(.leader-error,.ready-players b),body .board-overlay .ready-players b{color:var(--warn)}
+body .board-overlay .ready-players .is-ready b{color:var(--lime)}
+body .chat-panel .chat-error{color:var(--danger)}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) input::placeholder{color:var(--soft);opacity:.85}
+body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(.primary,.review-controls button:nth-child(2),.chat-send,.history-title button[aria-pressed=true]),body .brand-icon{background:var(--lime);color:var(--accent-ink)}
+body .primary:hover{filter:brightness(1.09)}
+body :is(.brand,.game-top .timer,.game-top .icon,.header-right .icon,.goal b,.bot-mini-score>b){color:var(--ink)}
+body :is(.brand small,.board-hint,.game-top,.score-line>div>span,.goal>span,.bot-mini-score>span,.bot-mini-score>small,.bot-match-goal,.opponent-strip,.connection-status){color:var(--soft)}
+body :is(.nav-button,.rating-badge,.piece-slot,.board,.goal,.bot-board,.review-board,.avatar){background:var(--panel);border-color:var(--line);color:var(--ink)}
+body :is(.rating-badge,.avatar,.nav-button svg,.room-code,.connection-status.online,.replay-open){color:var(--lime)}
+body :is(.cell.c0:not(.ghost),.bot-board i.c0,.review-board i.c0){background:var(--tile)}
+body .piece-slot.selected{border-color:var(--lime)}
+body :is(.connection-status.syncing,.ice-count,.gold-bonus){color:var(--warn)}
+body .connection-status.reconnecting{color:var(--danger)}
+body[data-theme=light] .rank-badge{color:#354456!important}
+body[data-theme=light] .progress{background:#d3dfe2}
+body[data-theme=light] .compact-app .board{box-shadow:0 8px 30px #26595f15}
 body[data-theme=neon] .compact-app .board{border-color:#65ffdc;box-shadow:0 0 22px #1cfee833,0 0 44px #dd47fe2b}
 body[data-theme=neon] .brand,body[data-theme=neon] .score-line strong{text-shadow:0 0 12px #fa57edb0}
 body[data-theme=neon] .compact-app .piece-slot{border-color:#993d9f}
 body[data-theme=space] .compact-app .board{box-shadow:0 12px 45px #04051b80}
-body[data-theme=light] :is(.brand,.brand small,.header-right .icon,.game-top,.game-top .icon,.game-top .timer,.score-line,.score-line>div>span,.goal,.goal b,.goal>span,.connection-status,.bot-mini-score>*,.bot-match-goal,.nav-button,.rating-badge,.modal,.modal p,.modal label,.modal input,.modal .icon,.modal .secondary,.modal .mode-grid button,.modal .mode-grid small,.modal .targets button,.bot-levels button,.bot-levels button span,.modal .duel-mods span,.modal .duel-mods b,.modal small,.board-overlay,.board-overlay p,.chat-panel,.chat-panel input,.chat-panel .icon,.chat-message small,.modal .review-controls button,.bot-mini-score,.opponent-strip){color:#193743}
-body[data-theme=light] :is(.primary,.primary:hover,.brand-icon,.chat-send,.history-title button[aria-pressed=true],.modal .review-controls button:nth-child(2)){background:#006b56;color:white}
-body[data-theme=light] :is(.modal .mode-grid button,.modal .targets button,.bot-levels button,.modal .duel-mods label,.chat-message,.match-history article,.modal input,.bot-mods,.bot-mini-hud){background:#edf4f6}
-body[data-theme=light] :is(.modal .mode-grid button:hover,.targets button.chosen,.bot-levels button.chosen,.chat-message.own){background:#c9f3e8}
-body[data-theme=light] :is(.ice-count,.connection-status.syncing,.connection-status.reconnecting){color:#764400}
-body[data-theme=light] .board{box-shadow:0 8px 30px #26595f15}
-body[data-theme=light] .modal .skin-picker button[aria-pressed=true]{border-color:#008366;box-shadow:0 0 0 2px #008366}
-body[data-theme=light] .progress{background:#d3dfe2}
+.player-link{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--lime);font-weight:750;font-size:inherit;max-width:100%;padding:3px 0;cursor:pointer;text-align:left;vertical-align:middle}
+.player-link svg{flex:none}
+.player-link span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-link:hover span{text-decoration:underline}
+.online-player .player-link{font-size:14px}
+.match-history article .history-players{flex-wrap:wrap;justify-content:flex-start;gap:3px 12px}
+dialog.player-card{position:fixed;inset:0;height:fit-content;margin:auto;width:min(410px,calc(100vw - 24px));max-height:calc(100dvh - 36px);overflow:auto;border:1px solid var(--line);box-shadow:0 20px 80px #0005}
+.player-card h2{overflow-wrap:anywhere}
+.public-rank,.public-badges{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.public-rank strong{font-size:22px}
+.public-rank .rank-badge{font-size:14px}
+.versus-score{padding:12px;background:var(--surface);border-radius:12px;margin:12px 0}
+.player-card .versus-score p{margin:4px 0 0;font-size:13px}
+.public-badges span{font-size:12px;background:var(--hover);color:var(--lime);padding:6px 10px;border-radius:12px}
+
+body .modal .leader-table tbody th .player-link{max-width:100%}
+body .modal .bot-levels button span,body .modal .mode-grid small,body .modal .duel-mods label span{color:var(--soft)}
+body .modal .history-title button[aria-pressed=true],body .modal .review-controls button:nth-child(2){background:var(--lime);color:var(--accent-ink)}
+body .modal .leader-table tbody th>small,body .modal .online-player small{color:var(--soft)}
+body .modal .online-player .friend-star:not([aria-pressed=true]){color:var(--soft)}
+body .modal .online-player .friend-star[aria-pressed=true] svg{color:var(--warn);fill:currentColor}
+body .game-top .reaction-picker button:hover{background:var(--hover)}
+body .modal .duel-mods input[type=checkbox]{accent-color:var(--lime)}
+body .modal .review-board i.latest{outline:2px solid white;outline-offset:-2px}
+body .modal .review-dots button:not([aria-current]):before{background:var(--muted)}
+body .modal .theme-picker button[aria-pressed=true]{color:var(--ink)}
+body .modal .rank-details small{color:var(--soft)}
+body .modal .player-link:hover{color:var(--ink)}
+body .modal .player-link:focus-visible{outline:2px solid var(--lime)}
+body .modal .skin-picker button[aria-pressed=true]{border-color:transparent}

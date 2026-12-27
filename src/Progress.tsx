@@ -1,9 +1,9 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {combinedWins,winRun,type Run} from './streaks';
 import {readBotHistory} from './botHistory';
 import type {Placement} from './game';
 
-const badges=[
+export const badges=[
  ['Чистый лист','Полностью очистить поле'],
  ['Перекрёсток','Убрать две линии за ход'],
  ['Конвейер','Очистить линии в трёх ходах подряд'],
@@ -40,6 +40,26 @@ export function useProgress(id:string,record:number,rating:{onlineRun:Run;ranked
   setEarned(next);
   if(next.some((t,i)=>t&&!previous[i]))try{localStorage.setItem(key,JSON.stringify(next))}catch{}
  },[id,record,effect,wins,ranked,hardWin]);
+ const mask=earned.reduce((bits,date,i)=>date?bits|(1<<i):bits,0);
+ const lastSent=useRef('');
+ const latest=useRef('');
+ useEffect(()=>{
+  if(!id)return;
+  latest.current=JSON.stringify({action:'sync-progress',endlessBest:record,badges:mask});
+ },[id,record,mask]);
+ useEffect(()=>{
+  if(!id)return;
+  function sync(){
+   const body=latest.current;
+   if(!body||lastSent.current===id+body)return;
+   lastSent.current=id+body;
+   fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body,keepalive:true})
+    .then(r=>{if(!r.ok)lastSent.current=''}).catch(()=>{lastSent.current=''});
+  }
+  const timer=setTimeout(sync,500),interval=setInterval(sync,15000);
+  window.addEventListener('pagehide',sync);
+  return()=>{clearTimeout(timer);clearInterval(interval);window.removeEventListener('pagehide',sync)};
+ },[id,finished,mask]);
  return {earned,wins};
 }
 

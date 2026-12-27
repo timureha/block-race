@@ -211,3 +211,33 @@ test('gold alone and combined modifiers survive player invitations',()=>{
   }finally{s.db.close()}
  }
 });
+
+test('online, history and leaderboard link to the same public profile without exposing private data',()=>{
+ const s=setup();
+ try{
+  const post=(id,action,options={})=>s.rooms('POST',id,{action,...options});
+  const publicId=s.beat(a,'Алиса').body.players.find(p=>p.name==='Борис').friendId;
+  assert.equal(post(b,'sync-progress',{endlessBest:2345,badges:3}).status,200);
+  assert.equal(post(b,'sync-progress',{endlessBest:1,badges:4}).status,200);
+  const {code}=post(a,'create',{ranked:true,name:'Алиса'}).body;
+  post(b,'join',{code,name:'Борис'});s.advance(5000);
+  post(b,'resign',{code});
+  post(b,'profile',{name:'Саша'});
+  const opponents=post(a,'history').body.history[0].participants;
+  assert.deepEqual(opponents.map(p=>[p.publicId,p.name]),[[publicId,'Саша']]);
+  assert.equal(post(a,'leaderboard').body.players.find(p=>!p.self).publicId,publicId);
+  const result=post(a,'public-profile',{publicId});
+  assert.equal(result.status,200);
+  assert.equal(result.body.name,'Саша');assert.equal(result.body.rating,975);
+  assert.equal(result.body.endlessBest,2345);assert.equal(result.body.badges,7);
+  assert.equal(result.body.versus.wins,1);
+  assert.equal(post(c,'public-profile',{publicId}).body.versus.matches,0);
+  assert.ok(!JSON.stringify(result.body).includes(b));
+  assert.equal(result.body.history,undefined);
+  assert.equal(post(a,'public-profile',{publicId:b}).status,400);
+  assert.equal(post(a,'public-profile',{publicId:'f'.repeat(64)}).status,404);
+  assert.equal(post(a,'sync-progress',{endlessBest:-5,badges:0}).status,400);
+  const restart=createRoomService(s.db,()=>16000);
+  assert.equal(restart('POST',a,{action:'public-profile',publicId}).body.endlessBest,2345);
+ }finally{s.db.close()}
+});

@@ -1,4 +1,6 @@
 import {useState} from 'react';
+import {Moon,Sun,Zap,Orbit} from 'lucide-react';
+const icons={dark:Moon,light:Sun,neon:Zap,space:Orbit};
 const themes={dark:'Тёмная',light:'Светлая',neon:'Неон',space:'Космос'};
 const key='block-theme-v1';
 try{
@@ -14,8 +16,8 @@ export function Themes(){
   try{localStorage.setItem(key,theme)}catch{}
  }
  return <div className="theme-picker" role="group" aria-label="Тема оформления">
-  {Object.entries(themes).map(([id,title])=><button type="button" key={id} onClick={()=>select(id)} aria-pressed={active===id}>
-   <i className={'palette-'+id}/>{title}
-  </button>)}
+  {Object.entries(themes).map(([id,title])=>{const Icon=icons[id as keyof typeof icons];return <button type="button" key={id} onClick={()=>select(id)} aria-pressed={active===id}>
+   <Icon size={22} strokeWidth={2} aria-hidden="true"/>{title}
+  </button>})}
  </div>
 }

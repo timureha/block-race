@@ -1,0 +1,62 @@
+import {useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {UserRound,X} from 'lucide-react';
+import {Rank} from './Rank';
+import {badges} from './Progress';
+
+export type Participant={name:string;publicId:string};
+type Profile={name:string;rating:number;wins:number;losses:number;draws:number;
+ endlessBest:number;badges:number;onlineWins:number;rankedWins:number;
+ versus:null|{matches:number;wins:number;losses:number;draws:number}};
+
+export function PlayerLink({viewer,player}:{viewer:string;player:Participant}){
+ const [open,setOpen]=useState(false);
+ if(!player.publicId)return <b>{player.name}</b>;
+ return <><button type="button" className="player-link" aria-label={'Профиль игрока '+player.name} onClick={()=>setOpen(true)}>
+  <UserRound size={14} aria-hidden="true"/><span>{player.name}</span>
+ </button>{open&&createPortal(<PlayerCard viewer={viewer} player={player} close={()=>setOpen(false)}/>,document.body)}</>
+}
+
+function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;close:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [data,setData]=useState<Profile|null>(null),[error,setError]=useState('');
+ const [attempt,retry]=useState(0);
+ useEffect(()=>{
+  const el=dialog.current!;
+  el.showModal();
+  return()=>el.close();
+ },[]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  setError('');
+  fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+viewer},
+   body:JSON.stringify({action:'public-profile',publicId:player.publicId}),
+   signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])})
+   .then(async r=>{const d=await r.json();if(!r.ok)throw Error();setData(d)})
+   .catch(()=>{if(!controller.signal.aborted)setError('Не удалось открыть профиль')});
+  return()=>controller.abort();
+ },[viewer,player.publicId,attempt]);
+ const versus=data?.versus;
+ const earned=badges.filter((_,i)=>data&&data.badges&(1<<i));
+ return <dialog className="modal player-card" aria-label="Профиль игрока" ref={dialog} onCancel={close} onClick={e=>{
+  e.stopPropagation();
+  const rect=e.currentTarget.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)close();
+ }}>
+  <button className="close icon" aria-label="Закрыть профиль" onClick={close}><X size={20}/></button>
+  <h2>{data?.name??player.name}</h2>
+  {error?<><p role="alert">{error}</p><button className="secondary" onClick={()=>retry(attempt+1)}>Повторить</button></>:!data?<p role="status">Загружаем профиль…</p>:<>
+   <div className="public-rank"><strong>{data.rating.toLocaleString('ru')} Эло</strong><Rank rating={data.rating}/></div>
+   <div className="profile-numbers">
+    <div><b>★ {data.endlessBest.toLocaleString('ru')}</b>Бесконечная игра</div>
+    <div><b>{data.onlineWins}</b>Побед подряд онлайн</div>
+    <div><b>{data.rankedWins}</b>Серия в рейтинге</div>
+    <div><b>{data.wins+data.losses+data.draws}</b>Рейтинговых игр</div>
+   </div>
+   <p>На рейтинг · {data.wins} побед · {data.losses} поражений · {data.draws} ничьих</p>
+   {versus&&<section className="versus-score"><b>Ваши дуэли</b>{versus.matches?<p>Твои победы — {versus.wins} · Поражения — {versus.losses} · Ничьи — {versus.draws}</p>:<p>Вы ещё не играли друг против друга.</p>}</section>}
+   <h3>Достижения · {earned.length} / {badges.length}</h3>
+   <div className="public-badges">{earned.map(([name,task])=><span key={name} title={task}>★ {name}</span>)}</div>
+  </>}
+ </dialog>
+}

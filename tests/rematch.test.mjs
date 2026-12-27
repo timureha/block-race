@@ -137,3 +137,51 @@ test('only finished rooms expose replays and a rematch starts clean',()=>{
   s.advance(5000);assert.equal(s.finish().body.players[0].game.review.moves,1);
  }finally{s.db.close()}
 });
+
+import {rankedPrize,winRun,combinedWins} from '../src/streaks.ts';
+test('ranked streak compounds once per match, persists across restart and resets on defeat',()=>{
+ const s=setup({ranked:true});
+ try{
+  const profile=()=>s.post(0,{action:'profile',details:true}).body;
+  function again(round){
+   for(const i of [0,1])s.post(i,{action:'rematch',round,ready:true});
+   s.advance(5000);
+  }
+  assert.equal(profile().nextPrize,25);
+  for(let round=1;round<=3;round++){
+   const result=s.finish().body;
+   assert.deepEqual(result.ratingDeltas,[[25,26,28][round-1],-25]);
+   s.read();s.restart();
+   assert.equal(profile().rankedWins,round);
+   assert.equal(profile().onlineRun.wins.length,round);
+   again(round);
+  }
+  assert.equal(profile().rating,1079);
+  assert.deepEqual(s.finish(1).body.ratingDeltas,[-25,25]);
+  assert.equal(profile().rankedWins,0);
+  assert.equal(profile().nextPrize,25);
+  assert.equal(rankedPrize(15),50);
+  assert.equal(rankedPrize(99999),50);
+ }finally{s.db.close()}
+});
+test('unranked loss resets only overall run and ranked draw resets the next award',()=>{
+ const s=setup({ranked:true});
+ try{
+  s.finish();
+  const profile=()=>s.post(0,{action:'profile',details:true}).body;
+  s.db.prepare("INSERT INTO match_history(code,round,id,mode,score,opponent_score,players,result,ended) VALUES ('ABCD1234',1,?,'friendly',0,1,2,'loss',16000)").run(ids[0]);
+  assert.equal(profile().onlineRun.wins.length,0);
+  assert.equal(profile().nextPrize,26);
+  for(const i of [0,1])s.post(i,{action:'rematch',round:1,ready:true});
+  s.edit(room=>{room.mode='time';room.duration=30});
+  s.advance(36000);s.read();
+  assert.equal(profile().nextPrize,25);
+  assert.equal(profile().draws,1);
+ }finally{s.db.close()}
+});
+test('mixed streak ignores games without winners and counts only wins since the last break',()=>{
+ const online=winRun([{ended:9,result:'win'},{ended:7,result:'finished'},{ended:4,result:'win'},{ended:2,result:'loss'}]);
+ const bots=winRun([{ended:8,result:'win'},{ended:6,result:'draw'}]);
+ assert.equal(combinedWins(online,bots),2);
+ assert.equal(combinedWins(online,{wins:[8,1],stop:0}),3);
+});

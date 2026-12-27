@@ -198,3 +198,48 @@ html,body{touch-action:pan-x pan-y}
 .bot-stats :last-child,.bot-stats>span:nth-child(3){text-align:right}
 .bot-mini-board .mini-star{position:relative}
 .bot-mini-board .mini-star:after{content:'';position:absolute;inset:0;border-radius:50%;background:#ffe168;box-shadow:0 0 4px #ffc135;outline:1px solid #996000}
+
+.compact-app .game-top{position:relative;gap:3px}
+.compact-app .game-top>div:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compact-app .game-top .connection-status{font-size:10px;font-variant-numeric:tabular-nums}
+.compact-app .game-top :is(.react-toggle,.chat-toggle){min-width:29px;padding:4px;flex-shrink:0}
+.reaction-away{position:fixed;inset:0;z-index:51;background:transparent;border:0}
+.game-top .reaction-picker,.game-top .reaction-bubble{position:absolute;z-index:52;left:50%;transform:translateX(-50%);bottom:100%;display:flex;background:#202632;border:1px solid #637385;border-radius:20px;box-shadow:0 6px 20px #0004}
+.reaction-picker button{background:none;border:0;padding:7px;font-size:21px}
+.reaction-picker button:hover{background:#ffffff20;border-radius:50%}
+.game-top .reaction-bubble{pointer-events:none;color:white;padding:5px 13px;font-size:14px;letter-spacing:0;white-space:nowrap;max-width:95%;overflow:hidden}
+
+.profile-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.profile-numbers>div,.badge-list>div{border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-size:12px}
+.profile-numbers b{display:block;color:var(--lime);font-size:19px}
+.badge-list summary{cursor:pointer;font-size:14px;font-weight:800;padding:7px 0}
+.badge-list>div{margin:4px 0}
+.badge-list small{display:block;font-size:11px;margin-top:3px}
+.badge-list .unlocked b{color:var(--lime)}
+
+.theme-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}
+.theme-picker button{display:grid;gap:6px;justify-items:center;border:1px solid var(--line);color:inherit;background:transparent;padding:8px 0;border-radius:11px;font-size:12px}
+.theme-picker button[aria-pressed=true]{border-color:var(--lime);font-weight:800}
+.theme-picker i{width:75%;height:22px;border:1px solid #9996;border-radius:6px}
+.palette-dark{background:linear-gradient(115deg,#121813 65%,#c5ee78 65%)}
+.palette-light{background:linear-gradient(115deg,#fff 65%,#007964 65%)}
+.palette-neon{background:linear-gradient(115deg,#101428 44%,#ff49d9 44% 64%,#4dfff0 64%)}
+.palette-space{background:radial-gradient(circle at 30% 45%,white 1px,transparent 2px),linear-gradient(120deg,#121832,#8449be)}
+body[data-theme=neon]{--bg:#060b19;--panel:#13132c;--line:#463978;--lime:#58ffe0;--tile:#22234a;--surface:#101329;background:radial-gradient(ellipse at 50% 30%,#272050,transparent 72%),var(--bg)}
+body[data-theme=space]{--bg:#0e1028;--panel:#24203f;--line:#53467d;--lime:#dabaff;--tile:#352e57;--surface:#161431;background:radial-gradient(1px 1px at 15px 28px,#fff9,transparent) 0 0/63px 89px,radial-gradient(1.5px 1.5px at 45px 70px,#bbe8ff,transparent) 0 0/137px 121px,radial-gradient(ellipse at 8% 30%,#4f2a76,transparent 60%),radial-gradient(ellipse at 96% 80%,#183971,transparent 55%),var(--bg)}
+body[data-theme=light]{--bg:#eff4f6;--panel:#fff;--line:#c3d4d7;--lime:#006b56;--tile:#dce7eb;--surface:#fff;--muted:#526469;color:#142e38;background:linear-gradient(#ecf7f5,#f5f6fb);color-scheme:light}
+body:is([data-theme=neon],[data-theme=space],[data-theme=light]) :is(.modal,.chat-panel,.board-overlay,.rating-badge,.nav-button,.avatar,.piece-slot,.goal,.bot-board,.review-board,.board,.mode-grid>button,.modal input,.targets button,.bot-levels button,.chat-message,.chat-panel input,.duel-mods label,.match-history article,.bot-mods,.stats-grid>div,.online-player,.invite-card,.bot-mini-hud,.quick-search,.leader-me,.review-controls button:not(:nth-child(2))){background:var(--surface);border-color:var(--line)}
+body:is([data-theme=neon],[data-theme=space],[data-theme=light]) :is(.cell.c0:not(.ghost),.bot-board i.c0,.review-board i.c0){background:var(--tile)}
+body:is([data-theme=neon],[data-theme=space],[data-theme=light]) :is(.targets button.chosen,.bot-levels button.chosen,.duel-mods label:has(:checked),.piece-slot.selected){border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}
+body[data-theme=neon] .compact-app .board{border-color:#65ffdc;box-shadow:0 0 22px #1cfee833,0 0 44px #dd47fe2b}
+body[data-theme=neon] .brand,body[data-theme=neon] .score-line strong{text-shadow:0 0 12px #fa57edb0}
+body[data-theme=neon] .compact-app .piece-slot{border-color:#993d9f}
+body[data-theme=space] .compact-app .board{box-shadow:0 12px 45px #04051b80}
+body[data-theme=light] :is(.brand,.brand small,.header-right .icon,.game-top,.game-top .icon,.game-top .timer,.score-line,.score-line>div>span,.goal,.goal b,.goal>span,.connection-status,.bot-mini-score>*,.bot-match-goal,.nav-button,.rating-badge,.modal,.modal p,.modal label,.modal input,.modal .icon,.modal .secondary,.modal .mode-grid button,.modal .mode-grid small,.modal .targets button,.bot-levels button,.bot-levels button span,.modal .duel-mods span,.modal .duel-mods b,.modal small,.board-overlay,.board-overlay p,.chat-panel,.chat-panel input,.chat-panel .icon,.chat-message small,.modal .review-controls button,.bot-mini-score,.opponent-strip){color:#193743}
+body[data-theme=light] :is(.primary,.primary:hover,.brand-icon,.chat-send,.history-title button[aria-pressed=true],.modal .review-controls button:nth-child(2)){background:#006b56;color:white}
+body[data-theme=light] :is(.modal .mode-grid button,.modal .targets button,.bot-levels button,.modal .duel-mods label,.chat-message,.match-history article,.modal input,.bot-mods,.bot-mini-hud){background:#edf4f6}
+body[data-theme=light] :is(.modal .mode-grid button:hover,.targets button.chosen,.bot-levels button.chosen,.chat-message.own){background:#c9f3e8}
+body[data-theme=light] :is(.ice-count,.connection-status.syncing,.connection-status.reconnecting){color:#764400}
+body[data-theme=light] .board{box-shadow:0 8px 30px #26595f15}
+body[data-theme=light] .modal .skin-picker button[aria-pressed=true]{border-color:#008366;box-shadow:0 0 0 2px #008366}
+body[data-theme=light] .progress{background:#d3dfe2}

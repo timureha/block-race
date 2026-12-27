@@ -3,7 +3,8 @@ import {ChevronLeft,ChevronRight,Pause,Play} from 'lucide-react';
 import type {Game} from './game';
 import {frameBoard,type Review} from './review';
 
-type Player={id:string;name:string;game:Game};
+export type ReplayPlayer={id:string;name:string;game:Pick<Game,'score'|'review'>};
+type Player=ReplayPlayer;
 export function MatchReview({players,id}:{players:Player[];id:string}){
  const [index,select]=useState(()=>Math.max(0,players.findIndex(p=>p.id===id)));
  const player=players[index];
@@ -36,9 +37,9 @@ function Replay({review}:{review:Review}){
  },[playing,step,after,count,last]);
  return <>
   <div className="review-stats">{[['Ходы',moves],['Линии',lines],['Макс. серия',bestStreak],['Лучший ход','+'+bestGain]].map(([label,n])=><div key={label}><b>{n}</b>{label}</div>)}</div>
-  <div className="review-caption"><span>Ход {moves-last+step} {frame.actor&&'· '+frame.actor}</span><b>+{frame.gain} → {frame.score}</b></div>
+  <div className="review-caption"><span>Ход {moves-last+step} {frame.actor&&'· '+frame.actor}</span><b>{!!frame.goldBonus&&<span className="gold-bonus">★ +{frame.goldBonus} · </span>}+{frame.gain} → {frame.score}</b></div>
   <div className="review-board" role="img" aria-label={'Поле на ходу '+(moves-last+step)}>
-   {frameBoard(frame,after).map((cell,i)=><i key={i} className={'c'+cell+(cell&&frame.placed.includes(i)?' latest':'')}/>)}
+   {frameBoard(frame,after).map((cell,i)=><i key={i} className={'c'+cell+(frame.gold===i&&(!after||!frame.goldBonus)?' replay-star':'')+(cell&&frame.placed.includes(i)?' latest':'')}/>)}
   </div>
   <div className="review-phase">{count?<button onClick={()=>{play(false);setAfter(!after)}}>Линий {count} · {after?'До очистки':'После очистки'} ↗</button>:'Белым выделена фигура'}</div>
   <div className="review-controls">

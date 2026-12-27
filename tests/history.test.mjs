@@ -54,3 +54,54 @@ test('cooperative and team rooms wait for all ready players and balanced teams',
   }finally{db.close()}
  }
 });
+
+import {goldAt} from '../src/gold.ts';
+import {resolvePlacement,fresh} from '../src/game.ts';
+test('gold follows shared five second windows and awards a single bonus per wave',()=>{
+ const room={start:10000,seed:123,gold:true,finished:false};
+ assert.equal(goldAt(room,14999),null);
+ const star=goldAt(room,15000);
+ assert.equal(star.seconds,5);
+ assert.equal(goldAt(room,19999).cell,star.cell);
+ assert.equal(goldAt(room,20000),null);
+ assert.notEqual(goldAt(room,25000).cell,star.cell);
+ assert.equal(goldAt({...room,finished:true},15000),null);
+ const game=fresh(11);
+ game.pieces=[0,0,0];
+ const x=star.cell%8,y=star.cell>>3;
+ for(let i=0;i<8;i++)if(i!==x)game.board[y*8+i]=1;
+ for(let i=0;i<8;i++)if(i!==y)game.board[i*8+x]=1;
+ const normal=resolvePlacement(game,11,0,x,y);
+ const bonus=resolvePlacement(game,11,0,x,y,undefined,true,star);
+ assert.equal(bonus.gained-normal.gained,200);
+ assert.equal(goldAt(room,15100,bonus.game.goldClaim),null);
+ assert.equal(resolvePlacement({...game,frozen:2},11,0,x,y,undefined,false,star).goldBonus,100);
+});
+test('combined modifiers award server gold and protect archived replays after room deletion',()=>{
+ const db=new DatabaseSync(':memory:');let now=10000;
+ try{
+  let api=createRoomService(db,()=>now);
+  const {code}=api('POST',ids[0],{action:'create',gold:true,attack:true}).body;
+  api('POST',ids[1],{action:'join',code});now=20000;
+  const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+  const star=goldAt(room,now),y=star.cell>>3;
+  const g=room.players[0].game;
+  g.pieces=[0,0,0];g.board.fill(1,y*8+1,y*8+8);g.board[(y*8+9)%64]=1;
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
+  const result=api('POST',ids[0],{action:'move',code,slot:0,x:0,y,score:0});
+  assert.equal(result.body.players[0].game.score,351);
+  assert.equal(result.body.players[1].game.frozen,3);
+  const replay={action:'replay',code,round:1};
+  assert.equal(api('POST',ids[0],replay).status,404);
+  api('POST',ids[1],{action:'resign',code});
+  db.prepare('DELETE FROM rooms WHERE code=?').run(code);
+  api=createRoomService(db,()=>now);
+  const entry=api('POST',ids[0],{action:'history'}).body.history[0];
+  assert.equal(entry.mode,'mixed');assert.equal(entry.replay,1);
+  assert.equal(api('POST',ids[2],replay).status,404);
+  const saved=api('POST',ids[1],replay).body;
+  assert.equal(saved.players[1].id,'you');
+  assert.equal(saved.players[0].game.review.frames[0].goldBonus,200);
+  assert.ok(ids.every(id=>!JSON.stringify(saved).includes(id)));
+ }finally{db.close()}
+});

@@ -196,3 +196,18 @@ test('attack invite starts an unrated timed duel, freezes stack and only reduce 
   assert.equal(normal[0].frozen,2);
  }finally{s.db.close()}
 });
+
+test('gold alone and combined modifiers survive player invitations',()=>{
+ for(const attack of [false,true]){
+  const s=setup();
+  try{
+   s.call(a,{action:'invite',to:s.bkey,gold:true,attack});
+   const invite=s.beat(b,'Борис').body.invitations[0];
+   assert.equal(invite.gold,true);assert.equal(invite.attack,attack);
+   const code=s.call(b,{action:'accept',invite:invite.id}).body.invitations[0].code;
+   const room=s.rooms('GET',a,{code}).body;
+   assert.equal(room.gold,true);assert.equal(room.attack,attack);
+   assert.equal(room.ranked,false);
+  }finally{s.db.close()}
+ }
+});

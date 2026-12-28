@@ -48,6 +48,10 @@ const server=createServer(async(req,res)=>{
    }
    const auth=req.headers.authorization?.replace(/^Bearer /,'')||'';
    const result=url.pathname==='/api/wallet'?await wallet.api(auth,input):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
+   if(url.pathname==='/api/room'&&input.action==='public-profile'&&result.status===200){
+    const frame=await wallet.frame(String(input.publicId)).catch(()=>'none');
+    Object.assign(result.body,{frame});
+   }
    res.writeHead(result.status).end(JSON.stringify(result.body));return;
   }
   if(url.pathname==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));return;}

@@ -1,0 +1,95 @@
+import {useLayoutEffect,useRef,useState} from 'react';
+import {ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
+import {catalog,type Category,type Item} from './catalog';
+import {Gold,type useWallet} from './Wallet';
+import './shopArt';
+import './shop.css';
+
+const tabs={skin:'Блоки',theme:'Темы',frame:'Рамки',mine:'Мои вещи'};
+const defaults:Record<Category,string>={skin:'default',theme:'dark',frame:'none'};
+const storage={skin:'block-skin',theme:'block-theme-v1'};
+const free:Item[]=[
+ {id:'default',name:'Стандарт',category:'skin',price:0},
+ {id:'classic',name:'Классика',category:'skin',price:0},
+ {id:'bright',name:'Яркие',category:'skin',price:0},
+ {id:'dark',name:'Тёмная',category:'theme',price:0},
+ {id:'light',name:'Светлая',category:'theme',price:0},
+ {id:'neon',name:'Неон',category:'theme',price:0},
+ {id:'space',name:'Космос',category:'theme',price:0},
+ {id:'none',name:'Без рамки',category:'frame',price:0}
+];
+
+export function ShopButton({open,frame,name}:{open:()=>void;frame:string;name:string}){
+ return <button className="shop-link" onClick={open}>
+  <span className="portrait" data-frame={frame}>{name[0]?.toUpperCase()||'?'}</span>
+  <span><b>Магазин</b><small>Блоки, темы и рамки</small></span><ChevronRight size={19}/>
+ </button>
+}
+function Sample({item,name}:{item:Item;name:string}){
+ if(item.category==='frame')return <span className="portrait" data-frame={item.id}>{name[0]?.toUpperCase()||'?'}</span>;
+ if(item.category==='theme')return <span className="scene" data-scene={item.id}><i/><i/><i/></span>;
+ return <span className="shop-pieces" data-skin={item.id}>{[1,1,3,3,3,1,2,2,3,4,5,5,2,4,4].map((c,i)=><i key={i} className={'c'+c}/>)}</span>
+}
+export function Shop({wallet,name,back}:{wallet:ReturnType<typeof useWallet>;name:string;back:()=>void}){
+ const [tab,setTab]=useState<keyof typeof tabs>('skin');
+ const [preview,select]=useState<Item|null>(null);
+ const [busy,setBusy]=useState(false),[message,report]=useState('');
+ const current=useRef({theme:document.body.dataset.theme??defaults.theme,skin:document.body.dataset.skin??defaults.skin});
+ const owns=(i:Item)=>!i.price||wallet.owned.includes(i.id);
+ const active=(i:Item)=>i.id===(i.category==='frame'?wallet.frame:current.current[i.category]);
+ const items=tab==='mine'?[...catalog.filter(owns),...free]:catalog.filter(i=>i.category===tab);
+ const owned=preview&&owns(preview);
+ const short=preview&&!owned&&wallet.balance!==null?preview.price-wallet.balance:0;
+ const root=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{const modal=root.current?.closest('.modal');if(modal)modal.scrollTop=0},[preview,tab]);
+ const mounted=useRef(false);
+ useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ useLayoutEffect(()=>{
+  if(!preview||preview.category==='frame')return;
+  const category=preview.category;
+  document.body.dataset[category]=preview.id;
+  return()=>{document.body.dataset[category]=current.current[category]};
+ },[preview]);
+ async function apply(item:Item){
+  if(busy)return;
+  report('');setBusy(true);
+  try{
+   if(!owns(item)||item.category==='frame'){
+    const result=await wallet.request({action:owns(item)?'frame':'buy',item:item.id});
+    if(!result.paid){report('Проверь баланс и наличие предмета в коллекции.');return}
+   }
+   if(!mounted.current)return;
+   if(item.category!=='frame'){
+    current.current[item.category]=item.id;
+    document.body.dataset[item.category]=item.id;
+    try{localStorage.setItem(storage[item.category],item.id)}catch{}
+   }
+   select(null);report('Выбрано «'+item.name+'»');
+  }catch{report('Проверь связь и повтори запрос. Повторно монеты не спишутся.')}
+  finally{setBusy(false)}
+ }
+ return <div className="shop" ref={root}>
+  <button className="text-button shop-back" onClick={back} disabled={busy}><ArrowLeft size={15}/> Профиль</button>
+  <div className="shop-heading"><h2><ShoppingBag size={21}/> Магазин</h2><Gold value={wallet.balance}/></div>
+  <div className="shop-tabs">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{setTab(t);select(null);report('')}}>{tabs[t]}</button>)}</div>
+  {wallet.error&&<button className="text-button" onClick={()=>wallet.refresh()}>Обновить баланс и покупки</button>}
+  {message&&<p role="status">{message}</p>}
+  {preview?<div className="fitting">
+   <div className="shop-art"><Sample item={preview} name={name}/></div>
+   <h3>{preview.name}</h3>
+   <p>{preview.category==='frame'?'Рамку увидят другие игроки в твоём профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на твоём поле.'}</p>
+   {!owned&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
+   <button className="primary" disabled={busy||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>
+    {busy?'Сохраняем…':owned?active(preview)?'Уже выбрано':'Применить':<>Купить и применить <Gold value={preview.price}/></>}
+   </button>
+   <button className="text-button" disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
+  </div>:<>
+   <p>{tab==='mine'?'Куплено '+wallet.owned.length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
+   <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{select(item);report('')}}>
+    <span className="shop-art"><Sample item={item} name={name}/></span>
+    <b>{item.name}</b>
+    {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:<Gold value={item.price}/>}
+   </button>)}</div>
+  </>}
+ </div>
+}

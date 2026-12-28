@@ -1,5 +1,6 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {publicId} from './publicId.ts';
+import {catalog,findItem} from '../src/catalog.ts';
 import {coins} from '../src/prices.ts';
 
 // Keep awards in the same SQLite transaction as the event that earned them.
@@ -22,20 +23,32 @@ export function setupCoins(db:DatabaseSync){
 export const script=`
 local k=KEYS[1]
 local balance=tonumber(redis.call('HGET',k,'balance') or '0')
-for i=2,#ARGV,2 do
+local price=tonumber(ARGV[2])
+local equip=ARGV[3]
+for i=4,#ARGV,2 do
  if redis.call('HSETNX',k,ARGV[i],ARGV[i+1])==1 then balance=balance+tonumber(ARGV[i+1]) end
 end
 local spend=ARGV[1]
 local ok=1
 if spend~='' and redis.call('HEXISTS',k,spend)==0 then
- if balance<${coins.revive} then ok=0
+ if balance<price then ok=0
  else
-  balance=balance-${coins.revive}
-  redis.call('HSET',k,spend,'-${coins.revive}')
+  balance=balance-price
+  redis.call('HSET',k,spend,-price)
+  if string.sub(spend,1,5)=='shop:' then
+   local prev=redis.call('HGET',k,'owned') or ''
+   redis.call('HSET',k,'owned',prev..','..string.sub(spend,6))
+  end
  end
 end
-if #ARGV>1 or spend~='' then redis.call('HSET',k,'balance',balance) end
-return {balance,ok}`;
+if #ARGV>3 or spend~='' then redis.call('HSET',k,'balance',balance) end
+if equip~='' and ok==1 then
+ if equip=='none' or redis.call('HEXISTS',k,'shop:'..equip)==1 then
+  redis.call('HSET',k,'frame',equip)
+ else ok=0 end
+end
+local items=redis.call('HMGET',k,'frame','owned')
+return {balance,ok,items[1] or 'none',items[2] or ''}`;
 
 type Redis=(...args:string[])=>Promise<any>;
 export function createWallet(db:DatabaseSync,remote?:Redis){
@@ -44,32 +57,48 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
  const mark=db.prepare('UPDATE coin_events SET synced=1 WHERE owner=? AND event=?');
  const total=db.prepare('SELECT COALESCE(SUM(amount),0) AS balance FROM coin_events WHERE owner=?');
  const exists=db.prepare('SELECT 1 FROM coin_events WHERE owner=? AND event=?');
- async function settle(id:string,spend=''){
+ db.exec('CREATE TABLE IF NOT EXISTS frames(profile TEXT PRIMARY KEY,frame TEXT)');
+ async function frame(profile:string){
+  if(!/^[a-f0-9]{64}$/.test(profile))return 'none';
+  const value=remote?await remote('HGET','br:coins:'+profile,'frame'):db.prepare('SELECT frame FROM frames WHERE profile=?').get(profile)?.frame;
+  return findItem(value)?.category==='frame'?String(value):'none';
+ }
+ async function settle(id:string,spend='',price:number=coins.revive,equip=''){
   if(remote){
    const rows=pending.all(id);
-   const result=await remote('EVAL',script,'1','br:coins:'+publicId(id),spend,...rows.flatMap(row=>[String(row.event),String(row.amount)]));
+   const result=await remote('EVAL',script,'1','br:coins:'+publicId(id),spend,String(price),equip,...rows.flatMap(row=>[String(row.event),String(row.amount)]));
    if(!Array.isArray(result)||!Number.isSafeInteger(result[0])||![0,1].includes(result[1]))throw Error('Wallet unavailable');
    for(const row of rows)mark.run(id,row.event);
-   return {balance:result[0] as number,ok:!!result[1]};
+   return {balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean)};
   }
   let balance=Number(total.get(id)?.balance);
   if(spend&&!exists.get(id,spend)){
-   if(balance<coins.revive)return {balance,ok:false};
-   insert.run(id,spend,-coins.revive);balance-=coins.revive;
+   if(balance<price)return {balance,ok:false};
+   insert.run(id,spend,-price);balance-=price;
   }
-  return {balance,ok:true};
+  if(equip){
+   if(equip!=='none'&&!exists.get(id,'shop:'+equip))return {balance,ok:false};
+   db.prepare('INSERT OR REPLACE INTO frames(profile,frame) VALUES(?,?)').run(publicId(id),equip);
+  }
+  const owned=catalog.filter(i=>exists.get(id,'shop:'+i.id)).map(i=>i.id);
+  return {balance,ok:true,owned,frame:await frame(publicId(id))};
  }
  async function api(id:string,input:Record<string,unknown>){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};
   const {action,run,level}=input;
-  let spend='';
+  let spend='',price:number=coins.revive,equip='';
+  const item=findItem(input.item);
   if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;
+  else if(action==='buy'&&item){
+   spend='shop:'+item.id;price=item.price;
+   if(item.category==='frame')equip=item.id;
+  }else if(action==='frame'&&(input.item==='none'||item?.category==='frame'))equip=String(input.item);
   else if(action==='bot-win'&&(level==='easy'||level==='medium'||level==='hard')){
    // Bot matches are local. Bound these claims independently of online wins.
    insert.run(id,'bot:'+new Date().toISOString().slice(0,10)+':'+level,coins.bot);
   }else if(action!=='balance')return {status:400,body:{}};
   try{
-   const body=await settle(id,spend);
+   const body=await settle(id,spend,price,equip);
    return {status:body.ok?200:409,body};
   }catch{return {status:503,body:{}}}
  }
@@ -81,5 +110,5 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
    for(const row of db.prepare('SELECT DISTINCT owner FROM coin_events WHERE synced=0 LIMIT 40').all())await settle(String(row.owner));
   }finally{flushing=false}
  }
- return {api,flush};
+ return {api,flush,frame};
 }

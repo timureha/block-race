@@ -6,7 +6,7 @@ import {Rank} from './Rank';
 import {badges} from './Progress';
 
 export type Participant={name:string;publicId:string};
-type Profile={friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
+type Profile={frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;onlineWins:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
 
@@ -85,6 +85,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)close();
  }}>
   <button className="close icon" aria-label="Закрыть профиль" onClick={close}><X size={20}/></button>
+  {data?.frame&&data.frame!=='none'&&<div className="portrait" data-frame={data.frame} aria-hidden="true">{data.name[0]?.toUpperCase()}</div>}
   <h2>{data?.name??player.name}</h2>
   {error?<><p role="alert">{error}</p><button className="secondary" onClick={()=>retry(attempt+1)}>Повторить</button></>:!data?<p role="status">Загружаем профиль…</p>:<>
    <div className="public-rank"><strong>{data.rating.toLocaleString('ru')} Эло</strong><Rank rating={data.rating}/></div>

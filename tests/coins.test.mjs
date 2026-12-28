@@ -80,3 +80,37 @@ test('failed remote sync keeps queued events and never spends the local balance'
  assert.deepEqual(calls[0],calls[1]);assert.ok(!calls[0].includes(a));
  assert.equal(db.prepare('SELECT count(*) AS n FROM coin_events WHERE synced=0').get().n,0);
 });
+test('shop prices are authoritative, purchases permanent and scoped to their owner',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const rooms=createRoomService(db),w=createWallet(db);
+ rooms('POST',a,{action:'sync-progress',badges:1023,endlessBest:0});
+ const buy=item=>w.api(a,{action:'buy',item,price:0,amount:999});
+ assert.equal((await buy('cheat')).status,400);
+ assert.equal((await w.api(a,{action:'frame',item:'royal'})).status,409);
+ assert.equal((await buy('jelly')).body.balance,160);
+ assert.equal((await buy('jelly')).body.balance,160);
+ assert.equal((await buy('lagoon')).body.balance,110);
+ assert.equal((await buy('royal')).body.balance,10);
+ assert.equal((await buy('laurel')).status,409);
+ const restored=createWallet(db);
+ const data=(await restored.api(a,{action:'balance'})).body;
+ assert.deepEqual(data.owned,['jelly','lagoon','royal']);
+ assert.equal(data.frame,'royal');
+ const key=rooms('POST',a,{action:'profile',details:true}).body.publicId;
+ assert.equal(await restored.frame(key),'royal');
+ assert.equal((await restored.api(a,{action:'frame',item:'none'})).body.frame,'none');
+ assert.equal((await restored.api(a,{action:'frame',item:'royal'})).body.balance,10);
+ assert.equal((await restored.api(a,{action:'frame',item:'jelly'})).status,400);
+ assert.deepEqual((await restored.api(b,{action:'balance'})).body.owned,[]);
+ assert.equal((await restored.api(b,{action:'frame',item:'royal'})).status,409);
+});
+test('remote shop submits fixed prices and returns only owned cosmetics',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ createRoomService(db);
+ const wallet=createWallet(db,async(...args)=>{
+  assert.deepEqual(args.slice(4,7),['shop:ice','45','ice']);
+  return [20,1,'ice',',ice,jelly'];
+ });
+ const result=await wallet.api(a,{action:'buy',item:'ice',price:1});
+ assert.deepEqual(result.body,{balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
+});

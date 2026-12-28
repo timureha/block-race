@@ -1,11 +1,12 @@
 import {useState} from 'react';
 import {Moon,Sun,Zap,Orbit} from 'lucide-react';
+import {findItem} from './catalog';
 const icons={dark:Moon,light:Sun,neon:Zap,space:Orbit};
 const themes={dark:'Тёмная',light:'Светлая',neon:'Неон',space:'Космос'};
 const key='block-theme-v1';
 try{
  const saved=localStorage.getItem(key);
- if(saved&&Object.hasOwn(themes,saved))document.body.dataset.theme=saved;
+ if(saved&&(Object.hasOwn(themes,saved)||findItem(saved)?.category==='theme'))document.body.dataset.theme=saved;
 }catch{}
 
 export function Themes(){

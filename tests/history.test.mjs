@@ -105,3 +105,21 @@ test('combined modifiers award server gold and protect archived replays after ro
   assert.ok(ids.every(id=>!JSON.stringify(saved).includes(id)));
  }finally{db.close()}
 });
+
+test('replay analysis finds legal extra lines without rotating, dropping gold or altering the original',async()=>{
+ const {analyzeReplay}=await import('../src/replayAnalysis.ts');
+ const frame={board:'11111100'+'10000000'.repeat(6)+'10000220',placed:[61,62],rows:[],cols:[0],gain:10,score:10};
+ const board='11111100'+'00000010'.repeat(6)+'00000220';
+ const base={...frame,board,cols:[]};
+ const review={frames:[base,{...base,gain:55}],moves:14};
+ const before=JSON.stringify(review);
+ const {alternatives,peak}=analyzeReplay(review);
+ assert.equal(peak,1);
+ assert.deepEqual(alternatives[0].placed,[6,7]);
+ assert.deepEqual(alternatives[0].rows,[0]);
+ assert.equal(JSON.stringify(review),before);
+ const full={...base,board:'11111100'+'00000010'.repeat(6)+'22000010',placed:[56,57]};
+ assert.deepEqual(analyzeReplay({frames:[full]}).alternatives[0].cols,[6]);
+ const gold={...base,board:'11111100'+'00000010'.repeat(6)+'11111221',cols:[6],rows:[7],gold:63,goldBonus:200};
+ assert.equal(analyzeReplay({frames:[gold]}).alternatives[0],null);
+});

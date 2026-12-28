@@ -384,3 +384,9 @@ body .modal .mode-grid .mode-count{font-size:11px;margin-top:auto;color:var(--li
 .account-panel form,.account-panel>div,.account-panel label{display:grid;gap:6px;margin-top:8px;min-width:0}
 .account-panel input,.account-panel button{box-sizing:border-box;width:100%;min-width:0;white-space:normal;height:auto;padding:10px}
 .account-panel p,.account-panel label{font-size:14px;line-height:1.4}
+.match-review .review-tools{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+.match-review .review-tools button{border:1px solid color-mix(in srgb,currentColor 22%,transparent);color:inherit;background:var(--tile);border-radius:11px;font-size:12px;font-weight:700;min-height:34px;padding:5px 10px;width:auto}
+.match-review .review-tools button[aria-pressed=true]{background:var(--lime);color:#182012}
+.match-review .review-dots button.has-option:before{box-shadow:0 3px 0 #f6aa32}
+.match-review .review-board.alternative i.latest{outline:2px solid #ffc355;outline-offset:-2px;border-radius:12%}
+.match-review .review-note{font-size:12px;line-height:1.35;margin:4px auto;text-align:center}

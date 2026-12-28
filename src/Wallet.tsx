@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {Coins} from 'lucide-react';
+import type {Progress} from './quests';
 import {coins} from './prices';
 
-type Request={action:'buy'|'frame';item:string}|{action:'balance'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
+type Request=({action:'quests'}&Progress)|{action:'buy'|'frame';item:string}|{action:'balance'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
 export function useWallet(id:string,profile:boolean,finished:boolean,day?:string,botWin?:string){
  const [balance,setBalance]=useState<number|null>(null);
  const [error,setError]=useState('');
@@ -10,9 +11,10 @@ export function useWallet(id:string,profile:boolean,finished:boolean,day?:string
  const seq=useRef(0);
  async function request(body:Request){
   const n=++seq.current;
-  const response=await fetch('/api/wallet',{method:'POST',headers:{authorization:'Bearer '+id,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+  const response=await fetch('/api/wallet',{method:'POST',headers:{authorization:'Bearer '+id,'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:body.action==='quests',signal:AbortSignal.timeout(12000)});
   const data=await response.json();
   if(!Number.isSafeInteger(data.balance))throw Error();
+  if(data.tasks)window.dispatchEvent(new CustomEvent('quest-sync',{detail:{id,tasks:data.tasks}}));
   if(n===seq.current||body.action==='buy'||body.action==='frame'){
    if(Array.isArray(data.owned))setOwned(data.owned);
    if(typeof data.frame==='string')setFrame(data.frame);

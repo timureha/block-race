@@ -1,6 +1,7 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {publicId} from './publicId.ts';
 import {catalog,findItem} from '../src/catalog.ts';
+import {utcDay,combine,earned,dailyGoals,type Progress} from '../src/quests.ts';
 import {coins} from '../src/prices.ts';
 
 // Keep awards in the same SQLite transaction as the event that earned them.
@@ -25,7 +26,19 @@ local k=KEYS[1]
 local balance=tonumber(redis.call('HGET',k,'balance') or '0')
 local price=tonumber(ARGV[2])
 local equip=ARGV[3]
-for i=4,#ARGV,2 do
+local prev=redis.call('HGET',k,'tasks') or ''
+if ARGV[4]~='' then
+ local incoming=cjson.decode(ARGV[4])
+ if prev~='' then
+  local saved=cjson.decode(prev)
+  if saved.day==incoming.day then
+   for i=1,3 do incoming.counts[i]=math.max(saved.counts[i],incoming.counts[i]) end
+  elseif saved.day>incoming.day then incoming=saved end
+ end
+ prev=cjson.encode(incoming)
+ redis.call('HSET',k,'tasks',prev)
+end
+for i=5,#ARGV,2 do
  if redis.call('HSETNX',k,ARGV[i],ARGV[i+1])==1 then balance=balance+tonumber(ARGV[i+1]) end
 end
 local spend=ARGV[1]
@@ -41,14 +54,14 @@ if spend~='' and redis.call('HEXISTS',k,spend)==0 then
   end
  end
 end
-if #ARGV>3 or spend~='' then redis.call('HSET',k,'balance',balance) end
+if #ARGV>4 or spend~='' then redis.call('HSET',k,'balance',balance) end
 if equip~='' and ok==1 then
  if equip=='none' or redis.call('HEXISTS',k,'shop:'..equip)==1 then
   redis.call('HSET',k,'frame',equip)
  else ok=0 end
 end
 local items=redis.call('HMGET',k,'frame','owned')
-return {balance,ok,items[1] or 'none',items[2] or ''}`;
+return {balance,ok,items[1] or 'none',items[2] or '',prev}`;
 
 type Redis=(...args:string[])=>Promise<any>;
 export function createWallet(db:DatabaseSync,remote?:Redis){
@@ -58,18 +71,31 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
  const total=db.prepare('SELECT COALESCE(SUM(amount),0) AS balance FROM coin_events WHERE owner=?');
  const exists=db.prepare('SELECT 1 FROM coin_events WHERE owner=? AND event=?');
  db.exec('CREATE TABLE IF NOT EXISTS frames(profile TEXT PRIMARY KEY,frame TEXT)');
+ db.exec('CREATE TABLE IF NOT EXISTS quest_progress(owner TEXT PRIMARY KEY, payload TEXT NOT NULL)');
+ const readTasks=(id:string)=>db.prepare('SELECT payload FROM quest_progress WHERE owner=?').get(id)?.payload;
+ function saveTasks(id:string,progress:Progress){
+  const old=readTasks(id);
+  const merged=combine(progress.day,progress,old?JSON.parse(String(old)):null);
+  db.prepare('INSERT OR REPLACE INTO quest_progress VALUES(?,?)').run(id,JSON.stringify(merged));
+  earned(merged).forEach((amount,i)=>{if(amount)insert.run(id,'quest:'+progress.day+':'+i,amount)});
+ }
  async function frame(profile:string){
   if(!/^[a-f0-9]{64}$/.test(profile))return 'none';
   const value=remote?await remote('HGET','br:coins:'+profile,'frame'):db.prepare('SELECT frame FROM frames WHERE profile=?').get(profile)?.frame;
   return findItem(value)?.category==='frame'?String(value):'none';
  }
  async function settle(id:string,spend='',price:number=coins.revive,equip=''){
+  const day=utcDay();
+  const current=readTasks(id);
+  const progress=combine(day,current?JSON.parse(String(current)):null);
   if(remote){
    const rows=pending.all(id);
-   const result=await remote('EVAL',script,'1','br:coins:'+publicId(id),spend,String(price),equip,...rows.flatMap(row=>[String(row.event),String(row.amount)]));
+   const result=await remote('EVAL',script,'1','br:coins:'+publicId(id),spend,String(price),equip,current?String(current):'',...rows.flatMap(row=>[String(row.event),String(row.amount)]));
    if(!Array.isArray(result)||!Number.isSafeInteger(result[0])||![0,1].includes(result[1]))throw Error('Wallet unavailable');
+   const tasks=combine(day,progress,result[4]?JSON.parse(result[4]):null);
+   if(tasks.counts.some((v,i)=>v>progress.counts[i]))saveTasks(id,tasks);
    for(const row of rows)mark.run(id,row.event);
-   return {balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean)};
+   return {tasks,balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean)};
   }
   let balance=Number(total.get(id)?.balance);
   if(spend&&!exists.get(id,spend)){
@@ -81,7 +107,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
    db.prepare('INSERT OR REPLACE INTO frames(profile,frame) VALUES(?,?)').run(publicId(id),equip);
   }
   const owned=catalog.filter(i=>exists.get(id,'shop:'+i.id)).map(i=>i.id);
-  return {balance,ok:true,owned,frame:await frame(publicId(id))};
+  return {tasks:progress,balance,ok:true,owned,frame:await frame(publicId(id))};
  }
  async function api(id:string,input:Record<string,unknown>){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};
@@ -96,6 +122,10 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
   else if(action==='bot-win'&&(level==='easy'||level==='medium'||level==='hard')){
    // Bot matches are local. Bound these claims independently of online wins.
    insert.run(id,'bot:'+new Date().toISOString().slice(0,10)+':'+level,coins.bot);
+  }else if(action==='quests'){
+   const day=utcDay(),counts=input.counts;
+   if(input.day!==day||!Array.isArray(counts)||counts.length!==3||dailyGoals(day).some((g,i)=>!Number.isSafeInteger(counts[i])||counts[i]<0||counts[i]>g.goal))return {status:400,body:{}};
+   saveTasks(id,{day,counts});
   }else if(action!=='balance')return {status:400,body:{}};
   try{
    const body=await settle(id,spend,price,equip);

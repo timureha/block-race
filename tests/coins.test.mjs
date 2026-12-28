@@ -112,5 +112,45 @@ test('remote shop submits fixed prices and returns only owned cosmetics',async t
   return [20,1,'ice',',ice,jelly'];
  });
  const result=await wallet.api(a,{action:'buy',item:'ice',price:1});
- assert.deepEqual(result.body,{balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
+ const {tasks,...purchase}=result.body;assert.deepEqual(tasks.counts,[0,0,0]);
+ assert.deepEqual(purchase,{balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
+});
+import {dailyGoals,advance,combine,utcDay,earned} from '../src/quests.ts';
+test('tasks rotate at UTC midnight and count actual player placements, not other days',()=>{
+ const day='2026-03-04',next=utcDay(Date.parse(day+'T23:59:59Z')+1000);
+ assert.equal(next,'2026-03-05');
+ assert.notDeepEqual(dailyGoals(day).map(g=>g.label),dailyGoals(next).map(g=>g.label));
+ for(const date of [day,next,'2026-03-06','2026-03-07']){
+  let p=combine(date);
+  const goals=dailyGoals(date);
+  for(let i=0;i<20;i++)p=advance(p,{cells:4,lines:0,points:4});
+  assert.equal(p.counts[0],goals[0].goal);
+  assert.equal(p.counts[1],0);
+  assert.deepEqual(earned(p),[5,0,0,0]);
+  for(let i=0;i<6;i++)p=advance(p,{cells:4,lines:2,points:200});
+  assert.deepEqual(earned(p),[5,10,15,5]);
+  assert.deepEqual(combine('2026-03-08',p).counts,[0,0,0]);
+ }
+});
+test('daily coins, including the bonus, are paid once and stale saves cannot roll progress back',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ createRoomService(db);
+ const w=createWallet(db),day=utcDay(),goals=dailyGoals(day).map(g=>g.goal);
+ const save=counts=>w.api(a,{action:'quests',day,counts,amount:9000});
+ assert.equal((await save([goals[0],0,0])).body.balance,5);
+ assert.equal((await save([0,goals[1],0])).body.balance,15);
+ assert.equal((await save(goals)).body.balance,35);
+ assert.equal((await save(goals)).body.balance,35);
+ const state=await createWallet(db).api(a,{action:'balance'});
+ assert.deepEqual(state.body.tasks,{day,counts:goals});
+ assert.equal(await balance(b,w),0);
+ for(const counts of [[-1,0,0],[1,2],['4',2,1],[goals[0]+1,0,0]])assert.equal((await save(counts)).status,400);
+ assert.equal((await w.api(a,{action:'quests',day:'2000-01-01',counts:goals})).status,400);
+});
+test('remote progress is restored after losing the local store',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ const day=utcDay(),tasks={day,counts:[1,1,0]};
+ const w=createWallet(db,async()=>[10,1,'none','',JSON.stringify(tasks)]);
+ assert.deepEqual((await w.api(a,{action:'balance'})).body.tasks,tasks);
+ assert.deepEqual((await createWallet(db).api(a,{action:'balance'})).body.tasks,tasks);
 });

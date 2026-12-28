@@ -14,3 +14,11 @@ test('a lost response with a reduced bonus should not replay an accepted move',a
  assert.equal(sends,1);
  assert.equal(q.cancelled,false);
 });
+test('task progress is confirmed once after an uncertain response and never for rejected moves',async()=>{
+ const accepted=[];
+ for(const applied of [true,false]){
+  const q=new MoveQueue({send:async()=>{throw {rejected:true}},read:async()=>({score:applied?12:0}),game:r=>r,accept:()=>{},error:()=>{},wait:async()=>{}});
+  q.enqueue({...m(10),committed:score=>accepted.push(score)});await q.whenIdle();
+ }
+ assert.deepEqual(accepted,[12]);
+});

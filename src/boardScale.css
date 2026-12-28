@@ -1,0 +1,61 @@
+/* Eight square tracks and seven gutters. Use the same geometry for remote drags. */
+body{--bot-gap:1cqw;--corner:12%;--grid-gap:1%;--block-corner:var(--corner)}
+body[data-theme=light]{--corner:13%}
+body[data-theme=space]{--corner:15%}
+body[data-theme=neon]{--corner:8%}
+body[data-theme=lagoon]{--corner:16%}
+body[data-theme=sakura]{--corner:18%}
+body[data-theme=ember]{--corner:9%}
+[data-skin=jelly]{--block-corner:25%}
+[data-skin=prism]{--block-corner:12%}
+[data-skin=arcade]{--block-corner:0%}
+.compact-app .board,.compact-app .bot-mini-board,body .review-board{
+ aspect-ratio:1;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));gap:var(--grid-gap)
+}
+.compact-app .board{padding:2%;border-radius:3.5%}
+.compact-app .board-wrap>.partner-pointer-layer{inset:calc(2% + 1px)}
+body .partner-pointer-layer .partner-drag-piece{--partner-cell:11.625cqw;gap:1cqw}
+.compact-app .board>.cell,.compact-app .bot-board>i,body .review-board>i{
+ aspect-ratio:auto;min-width:0;min-height:0;border-radius:var(--block-corner)
+}
+.compact-app .board>.cell.c0:not(.ghost),.compact-app .bot-board>i.c0,body .review-board>i.c0{border-radius:var(--corner)}
+body .shape i,body .drag-piece i,body .partner-drag-piece i,body .bot-mini-board .bot-drag-piece i,body .shop-pieces i,body .skin-picker i{border-radius:var(--block-corner)}
+.compact-app .board>.cell.line-preview,body .review-board>i.latest{border-radius:var(--block-corner)}
+.compact-app .shape{
+ --shape-cell:min(var(--tray-cell,20px),calc(100cqw / (var(--shape-cols) + (var(--shape-cols) - 1) * .086)),calc(100cqh / (var(--shape-rows) + (var(--shape-rows) - 1) * .086)));
+ gap:calc(var(--shape-cell) * .086)
+}
+body .compact-app .bot-mini-board,body .review-board{background:var(--panel);border-color:var(--line)}
+body:is([data-theme=lagoon],[data-theme=ember],[data-theme=sakura],[data-theme=space]) :is(.compact-app .board,.compact-app .bot-mini-board,.review-board){background:var(--surface)}
+body[data-theme=light] .compact-app :is(.bot-mini-board,.board),body[data-theme=light] .review-board{background:#edf4f7;border-color:#aec6ce}
+body[data-theme=light] .compact-app .bot-mini-board>i.c0{background:#bfd1da}
+body .compact-app .game-nav .nav-button{flex:0 0 auto;min-width:36px;min-height:36px}
+.game-nav .nav-button svg{flex-shrink:0}
+.game-nav .quest-link b{font-size:11px;font-variant-numeric:tabular-nums;color:var(--lime)}
+@media(max-width:600px){
+ body .compact-app{padding-top:calc(env(safe-area-inset-top) + clamp(4px,calc(5dvh - 24px),16px))}
+ body .compact-app .game-nav{justify-content:center;gap:6px}
+ body .compact-app .game-nav .nav-button{padding:8px;gap:5px}
+ .game-nav .quest-link span{display:none}
+}
+@media(max-width:355px){
+ body .compact-app .game-nav{gap:4px}
+ body .compact-app .game-nav .nav-button{padding:7px;min-width:34px}
+}
+.quests .quest-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-bottom:8px}
+.quest-row strong,.quest-row small{display:flex;align-items:center;gap:4px;font-size:14px;text-align:left}
+.quest-row small{font-variant-numeric:tabular-nums;color:var(--lime);font-size:12px;justify-self:end}
+.quest-row .gold-amount{justify-self:end}
+.quest-row progress{appearance:none;display:block;width:100%;height:7px;border:0;border-radius:8px;background:var(--tile);overflow:hidden}
+.quest-row progress::-webkit-progress-bar{background:var(--tile)}
+.quest-row progress::-webkit-progress-value{background:var(--lime);border-radius:8px}
+.quest-row progress::-moz-progress-bar{background:var(--lime)}
+.quests p{font-size:13px}
+/* Avoid subpixel seams vanishing on small displays at 1x density. */
+@media(max-resolution:1.65dppx){
+ .compact-app .bot-mini-board{width:81px;height:81px;gap:1px}
+ body .bot-pointer-layer .bot-drag-piece{--bot-gap:1px;--partner-cell:calc((100cqw - 7px)/8);gap:1px}
+}
+@media(max-resolution:1.65dppx) and (max-height:680px){
+ .compact-app .bot-mini-board{width:71px;height:71px}
+}

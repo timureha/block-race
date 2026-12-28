@@ -1,5 +1,5 @@
 import {move,type Game} from './game.ts';
-export type QueuedMove={round?:number;slot:number;x:number;y:number;score:number;revision?:number;after:Game};
+export type QueuedMove={committed?:(score:number)=>void;round?:number;slot:number;x:number;y:number;score:number;revision?:number;after:Game};
 // One in-flight move. A failed response is reconciled before any retry.
 export class MoveQueue<T>{
  pending:QueuedMove[]=[];running=false;cancelled=false;
@@ -21,6 +21,6 @@ export class MoveQueue<T>{
    this.options.error();await this.options.wait();continue;
   }
  }
- if(this.cancelled)return;this.pending.shift();this.options.accept(result,this.pending.at(-1)?.after??null);
+ if(this.cancelled)return;this.pending.shift();current.committed?.(this.options.game(result).score);this.options.accept(result,this.pending.at(-1)?.after??null);
  }}finally{this.running=false}}
 }

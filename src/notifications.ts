@@ -1,3 +1,4 @@
+import {android} from './android';
 import {preferences,remote,type Category} from './push';
 import type {Person} from './friends';
 export type Notice={key:string;text:string;at:number;person?:Person};
@@ -8,11 +9,12 @@ export function write(key:string,value:unknown){
  try{localStorage.setItem(key,JSON.stringify(value))}catch{}
 }
 export function inbox(id:string){return read<Notice[]>('inbox:'+id,[])}
-export const enabled=()=>typeof Notification!=='undefined'&&Notification.permission==='granted'&&read('block-alerts',false as boolean);
+export const enabled=()=>(android?android.permitted():typeof Notification!=='undefined'&&Notification.permission==='granted')&&read('block-alerts',false as boolean);
 async function show(text:string,tag:string){
  if(!enabled())return;
  const type=tag.split('-')[0] as Category;
  if(!preferences().includes(type)||remote)return;
+ if(android){if(type!=='daily')android.notifyGame(tag,text);return}
  const options={body:text,tag,icon:'/icon-192.png',data:{type,until:Date.now()+60000}};
  try{
   if('serviceWorker' in navigator){

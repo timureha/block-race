@@ -1,0 +1,7 @@
+<resources><style name="Game" parent="android:style/Theme.Material.NoActionBar">
+ <item name="android:windowBackground">@drawable/start</item>
+ <item name="android:colorAccent">#B4FF67</item>
+ <item name="android:windowNoTitle">true</item>
+ <item name="android:windowSplashScreenBackground">#101311</item>
+ <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon</item>
+</style></resources>

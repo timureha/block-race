@@ -1,12 +1,13 @@
+import {android} from './android';
 import {useState} from 'react';
 
-const supported=typeof navigator.vibrate==='function';
+const supported=android?android.haptics():typeof navigator.vibrate==='function';
 let enabled=true;
 try{enabled=localStorage.getItem('block-vibration')!=='off'}catch{}
 
 export function vibrate(pattern:number|number[]){
  if(!supported||!enabled||document.hidden)return;
- try{navigator.vibrate(pattern)}catch{}
+ try{if(android)android.pulse(Array.isArray(pattern)?pattern[0]>=30?3:2:pattern===24?0:1);else navigator.vibrate(pattern)}catch{}
 }
 
 export function Haptics(){

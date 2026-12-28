@@ -1,3 +1,4 @@
+import {AndroidPanel} from './AndroidPanel';
 import {useEffect,useState} from 'react';
 import {fields,globals,mergeData,type Data} from './accountData';
 import {syncPush} from './push';
@@ -49,6 +50,13 @@ export async function prepareAccount(){
  const id=current();
  if(!id||!store.getItem('br-linked:'+id))return;
  locked=true;
+ function startSync(name:string){
+  login=name;active=id;locked=false;warning='';
+  const update=()=>void sync().catch(()=>{if(!locked)warning='Есть несохранённые изменения. Повторим автоматически.'});
+  update();setInterval(update,12000);
+  window.addEventListener('pagehide',update);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)update()});
+ }
  try{
   const result=await request('status',id);
   if(!result.login||current()!==id)return;
@@ -57,12 +65,25 @@ export async function prepareAccount(){
   const data=mergeData(result.data,local);
   write(id,data);
   remember(id,result.data);
-  login=result.login;active=id;locked=false;
-  const update=()=>void sync().catch(()=>{if(!locked)warning='Есть несохранённые изменения. Повторим автоматически.'});
-  setInterval(update,12000);
-  window.addEventListener('pagehide',update);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)update()});
- }catch{warning='Сессия истекла или сервер недоступен.'}
+  startSync(result.login);
+ }catch{
+  warning='Сессия истекла или сервер недоступен.';
+  if(current()!==id)return;
+  // A cold offline launch must resume cloud saves without reloading an active game.
+  const resume=async()=>{
+   if(current()!==id||switching||active)return;
+   try{
+    const result=await request('status',id);
+    if(!result.login||current()!==id||switching||active)return;
+    const saved=store.getItem('br-base:'+id);
+    if(!saved)return;
+    baseline=JSON.parse(saved);
+    startSync(result.login);
+    window.removeEventListener('online',resume);
+   }catch{}
+  };
+  window.addEventListener('online',resume);
+ }
 }
 const extra=['block-active-room','block-friends-v1','block-alerts'];
 function change(id:string){
@@ -121,7 +142,7 @@ export function Account({id,playing}:{id:string;playing:boolean}){
    change(result.id);
   }catch(e){switching=false;setError(e instanceof Error?e.message:'Ошибка подключения');setBusy(false)}
  }
- return <details className="account-panel" onToggle={e=>setOpened(e.currentTarget.open)}>
+ return <><details className="account-panel" onToggle={e=>setOpened(e.currentTarget.open)}>
   <summary>{login?'Аккаунт · '+login:locked?'Войти заново':'Аккаунт · вход и регистрация'}</summary>
   {playing?<p>Смена профиля доступна после выхода из матча.</p>:<>
    {login?<><p role="status">{status}</p>
@@ -149,5 +170,5 @@ export function Account({id,playing}:{id:string;playing:boolean}){
    </>}
   </>}
   {(error||warning)&&<p role="alert">{error||warning}</p>}
- </details>
+ </details>{!playing&&<AndroidPanel linked={!!login}/>}</>
 }

@@ -21,7 +21,7 @@ export class GameAudio {
   if(!AudioConstructor)throw Error('Этот браузер не поддерживает звук игры');
   this.context=new AudioConstructor();
   for(const name of ['achievement','coins','place','clear','win','lose','countdown1','countdown2'] as const){
-   const loading=fetch('/sounds/'+name+'.mp3',{signal:AbortSignal.any([this.abort.signal,AbortSignal.timeout(8000)])})
+   const loading=fetch('/sounds/'+name+'.mp3',{signal:AbortSignal.any?.([this.abort.signal,AbortSignal.timeout(8000)])??this.abort.signal})
     .then(r=>{if(!r.ok)throw Error(r.status===404?'Не найден звук '+name+'.mp3. Загрузи файл в public/sounds и выполни деплой.':'Не удалось загрузить '+name+'.mp3 (HTTP '+r.status+').');return r.arrayBuffer()})
     .then(data=>this.context.decodeAudioData(data))
     .then(buffer=>{if(!this.disposed)this.buffers.set(name,buffer)})

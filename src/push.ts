@@ -1,3 +1,4 @@
+import {android} from './android';
 export const labels={friend:'Заявки и дружба',invite:'Приглашения в игру',badge:'Достижения',daily:'Испытание дня',idle:'Вы ещё тут?',result:'Результаты матчей'};
 export type Category=keyof typeof labels;
 export const all=Object.keys(labels) as Category[];
@@ -49,6 +50,7 @@ async function request(id:string,action:string,sub?:PushSubscription,types?:Cate
 }
 let chain=Promise.resolve();
 export function syncPush(id:string,on:boolean,types=preferences()){
+ if(android){android.daily(on&&types.includes('daily'));return Promise.resolve()}
  const task=chain.then(async()=>{
   const sw=await registration();
   let sub=await sw.pushManager.getSubscription();

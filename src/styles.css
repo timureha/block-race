@@ -411,3 +411,11 @@ body .modal .mode-grid .mode-count{font-size:11px;margin-top:auto;color:var(--li
 .review-seek{display:flex;align-items:center;gap:8px}
 .modal .review-seek input[type=range]{margin:0;height:32px;min-width:0;padding:0;accent-color:var(--lime);flex:1}
 .review-seek button{background:transparent;color:inherit;border:none;font-size:19px;min-width:38px;height:36px}
+.modal:has(.team-sizes) .targets{margin:7px 0;gap:5px}
+.modal:has(.team-sizes) .targets button{min-height:36px;padding:5px 2px;font-size:13px}
+.modal:has(.team-sizes) .team-sizes,.modal:has(.team-sizes) .score-targets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.modal:has(.team-sizes) .team-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.modal:has(.team-sizes) .modal-symbol{display:none}
+.modal:has(.team-sizes) p{font-size:13px;line-height:1.35;margin:8px 0}
+.modal:has(.team-sizes)>label{margin-top:8px}
+.modal:has(.team-sizes) .bot-mods{margin:9px 0}

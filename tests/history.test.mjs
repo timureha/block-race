@@ -124,3 +124,62 @@ test('replay analysis finds legal extra lines without rotating, dropping gold or
  const gold={...base,board:'11111100'+'00000010'.repeat(6)+'11111221',cols:[6],rows:[7],gold:63,goldBonus:200};
  assert.equal(analyzeReplay({frames:[gold]}).alternatives[0],null);
 });
+
+for(const size of [2,3,4,5])test('team bots '+size+'v'+size+' wait for people, use matching trays and rematch without CPU votes',()=>{
+ const db=new DatabaseSync(':memory:');let now=10000;
+ try{
+  const service=createRoomService(db,()=>now);
+  const names=Array.from({length:size+1},(_,i)=>'human-team-member-1234567-'+i);
+  const post=(i,action,options={})=>service('POST',names[i],{code,action,...options});
+  let code;
+  const botLevel=size===2?'easy':size===5?'hard':'medium';
+  const create=post(0,'create',{teamBattle:true,botSize:size,botLevel,attack:true,gold:true,ranked:true,mode:'time',duration:30});
+  code=create.body.code;
+  assert.ok(code);assert.equal(create.body.ranked,false);
+  assert.equal(post(0,'team',{team:1}).status,409);
+  for(let i=0;i<size;i++){
+   if(i)assert.equal(post(i,'join').status,200);
+   const r=post(i,'ready',{ready:true}).body;
+   if(i<size-1)assert.equal(r.start,null);
+  }
+  assert.equal(post(size,'join').status,409);
+  const read=()=>service('GET',names[0],{code}).body;
+  const start=read();
+  assert.equal(start.players.length,2*size);
+  assert.equal(start.players.filter(p=>p.cpu&&p.team===1).length,size);
+  assert.ok(start.attack&&start.gold);
+  assert.equal(start.botLevel,botLevel);
+  for(const p of start.players)assert.deepEqual(p.game.pieces,start.players[0].game.pieces);
+  now=start.start-1;assert.deepEqual(read().teamScores,[0,0]);
+  now=start.start+3600;
+  const active=read();assert.ok(active.players.filter(p=>p.cpu).every(p=>p.game.score>0));
+  assert.equal(active.teamScores[0],0);
+  assert.equal(db.prepare('select count(*) n from ratings').get().n,size);
+  now=start.start+30000;
+  const end=read();assert.equal(end.finished,true);assert.equal(end.winner,'opponent');
+  assert.equal(db.prepare('select count(*) n from match_history').get().n,size);
+  assert.equal(post(0,'replay',{round:1}).body.players.length,size*2);
+  for(let i=0;i<size;i++)post(i,'rematch',{ready:true,round:1});
+  const again=read();assert.equal(again.round,2);assert.equal(again.players.length,size*2);
+  assert.deepEqual(again.teamScores,[0,0]);assert.equal(again.botLevel,botLevel);
+ }finally{db.close()}
+});
+test('team bots freeze opponents only and finish on combined score',()=>{
+ const db=new DatabaseSync(':memory:');let now=10000;
+ try{
+  const service=createRoomService(db,()=>now);
+  let code;
+  const post=(i,action,options={})=>service('POST',ids[i],{code,action,...options});
+  for(const botSize of [1,6,2.5])assert.equal(post(0,'create',{teamBattle:true,botSize,botLevel:'hard'}).status,400);
+  code=post(0,'create',{teamBattle:true,botSize:2,botLevel:'medium',attack:true,target:1000}).body.code;
+  post(1,'join');post(0,'ready',{ready:true});now=post(1,'ready',{ready:true}).body.start;
+  const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+  const g=room.players[0].game;g.pieces=[0,0,0];g.board.fill(1,1,8);g.board[12]=2;g.score=400;
+  room.players[1].game.score=599;
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
+  const end=post(0,'move',{slot:0,x:0,y:0,score:400}).body;
+  assert.equal(end.endReason,'target');assert.equal(end.winner,'you');
+  assert.equal(end.players[2].game.frozen,3);
+  assert.ok(!end.players[1].game.frozen&&!end.players[3].game.frozen);
+ }finally{db.close()}
+});

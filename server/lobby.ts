@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {createRoomService} from './rooms.ts';
 
 type Presence={activity?:string;key:string;friendId:string;name:string;seen:number;available:boolean;room?:string;lastInvite:number};
-type Invite={archived?:boolean;id:string;from:string;to:string;coop:boolean;teamBattle:boolean;race:boolean;room?:string;gold:boolean;attack:boolean;ranked:boolean;mode:'score'|'time'|'endless';target:number;duration:number;expires:number;status:'pending'|'accepted'|'declined'|'cancelled'|'expired';code?:string;acks:Set<string>};
+type Invite={botSize?:number;botLevel?:string;archived?:boolean;id:string;from:string;to:string;coop:boolean;teamBattle:boolean;race:boolean;room?:string;gold:boolean;attack:boolean;ranked:boolean;mode:'score'|'time'|'endless';target:number;duration:number;expires:number;status:'pending'|'accepted'|'declined'|'cancelled'|'expired';code?:string;acks:Set<string>};
 type Input={activity?:unknown;action?:unknown;name?:unknown;available?:unknown;room?:unknown;to?:unknown;invite?:unknown;coop?:unknown;teamBattle?:unknown;race?:unknown;gold?:unknown;attack?:unknown;ranked?:unknown;mode?:unknown;target?:unknown;duration?:unknown};
 const ONLINE_TTL=30000,INVITE_TTL=60000;
 
@@ -49,7 +49,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   if(p.room){const result=roomApi('GET',id,{code:p.room});if(result.status===200&&'finished' in result.body&&!result.body.finished)return true;p.room=undefined;}
   return !p.available;
  }
- function waitingRoom(code:string,id:string){const result=roomApi('GET',id,{code});if(result.status!==200||!('isHost' in result.body))return null;const room=result.body;return !room.finished&&!room.dailyDate&&room.start===null&&room.isHost&&room.players.length<((room.race||room.teamBattle||room.coop)?10:2)?room:null;}
+ function waitingRoom(code:string,id:string){const result=roomApi('GET',id,{code});if(result.status!==200||!('isHost' in result.body))return null;const room=result.body;return !room.finished&&!room.dailyDate&&room.start===null&&room.isHost&&room.players.length<(room.botSize??((room.race||room.teamBattle||room.coop)?10:2))?room:null;}
  function allowedOutgoing(i:Invite){return !!i.room&&!!waitingRoom(i.room,i.from);}
  function clean(){
   for(const [id,q] of searches)if(now()-q.seen>12000)searches.delete(id);
@@ -72,7 +72,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
    if(peer)c.push=Number(reachable(String(peer.id)));
   }
   return {past:past(id),social,quickMatch:code?{status:'matched',code}:q?{status:'searching',since:q.since,range:range(q.since),ranked:q.ranked}:null,serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,friendId:p.friendId,activity:p.activity,name:p.name,available:!active(p,key)&&!searches.has(key)&&!matches.has(key)})),
-   invitations:[...invites.values()].filter(i=>(i.from===id||i.to===id)&&!i.acks.has(id)).map(i=>({id:i.id,direction:i.from===id?'outgoing':'incoming',name:people.get(i.from===id?i.to:i.from)?.name??'Игрок',recipient:i.from===id?people.get(i.to)?.key:undefined,coop:i.coop,teamBattle:i.teamBattle,race:i.race,gold:i.gold,attack:i.attack,ranked:i.ranked,mode:i.mode,target:i.target,duration:i.duration,expires:i.expires,status:i.status,code:i.status==='accepted'?i.code:undefined}))};
+   invitations:[...invites.values()].filter(i=>(i.from===id||i.to===id)&&!i.acks.has(id)).map(i=>({id:i.id,direction:i.from===id?'outgoing':'incoming',name:people.get(i.from===id?i.to:i.from)?.name??'Игрок',recipient:i.from===id?people.get(i.to)?.key:undefined,botSize:i.botSize,botLevel:i.botLevel,coop:i.coop,teamBattle:i.teamBattle,race:i.race,gold:i.gold,attack:i.attack,ranked:i.ranked,mode:i.mode,target:i.target,duration:i.duration,expires:i.expires,status:i.status,code:i.status==='accepted'?i.code:undefined}))};
  }
  return function handle(method:string,id:string,input:Input){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return fail(401,'Недействительный игрок');
@@ -123,7 +123,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
    const coop=existing?.coop??input.coop===true;
    const teamBattle=!coop&&(existing?.teamBattle??input.teamBattle===true);
    const race=!coop&&!teamBattle&&(existing?.race??input.race===true);
-   const invitation:Invite={id:randomUUID(),from:id,to:other,coop,teamBattle,race,room:existing?String(input.room):undefined,gold:!coop&&!teamBattle&&!race&&(existing?!!existing.gold:input.gold===true&&input.ranked!==true),attack:!coop&&!teamBattle&&!race&&(existing?!!existing.attack:input.attack===true&&input.ranked!==true),ranked:!coop&&!teamBattle&&!race&&(existing?!!existing.ranked:input.ranked===true),mode:coop?'endless':existing?.mode??(input.mode==='time'?'time':'score'),target:existing?.target??([1000,3000,5000,10000].includes(Number(input.target))?Number(input.target):1000),duration:existing?.duration??([30,60,120].includes(Number(input.duration))?Number(input.duration):60),expires:now()+INVITE_TTL,status:'pending',acks:new Set()};
+   const invitation:Invite={botSize:existing?.botSize,botLevel:existing?.botLevel,id:randomUUID(),from:id,to:other,coop,teamBattle,race,room:existing?String(input.room):undefined,gold:!coop&&(!teamBattle||!!existing?.botSize)&&!race&&(existing?!!existing.gold:input.gold===true&&input.ranked!==true),attack:!coop&&(!teamBattle||!!existing?.botSize)&&!race&&(existing?!!existing.attack:input.attack===true&&input.ranked!==true),ranked:!coop&&!teamBattle&&!race&&(existing?!!existing.ranked:input.ranked===true),mode:coop?'endless':existing?.mode??(input.mode==='time'?'time':'score'),target:existing?.target??([1000,3000,5000,10000].includes(Number(input.target))?Number(input.target):1000),duration:existing?.duration??([30,60,120].includes(Number(input.duration))?Number(input.duration):60),expires:now()+INVITE_TTL,status:'pending',acks:new Set()};
    invites.set(invitation.id,invitation);self.lastInvite=now();send?.(other,'invite',self.name+' приглашает в матч · ответь за минуту','invite-'+invitation.id+'pending',60);
   }else{
    const invitation=typeof input.invite==='string'?invites.get(input.invite):undefined;

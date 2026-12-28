@@ -12,7 +12,7 @@ const dataDir=resolve(process.env.DATA_DIR||resolve(root,'data'));
 await mkdir(dataDir,{recursive:true});
 const db=new DatabaseSync(resolve(dataDir,'rooms.sqlite'));
 const roomApi=createRoomService(db);
-const lobbyApi=createLobbyService(roomApi);
+const lobbyApi=createLobbyService(roomApi,Date.now,db);
 const dev=process.argv.includes('--dev');
 const vite=dev?await (await import('vite')).createServer({root,server:{middlewareMode:true},appType:'spa'}):null;
 const webRoot=resolve(root,'dist');

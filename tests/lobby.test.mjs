@@ -6,7 +6,7 @@ import {createLobbyService} from '../server/lobby.ts';
 const a='online-player-a-1234567890',b='online-player-b-1234567890',c='online-player-c-1234567890';
 function setup(){
  const db=new DatabaseSync(':memory:');let now=10000;
- const rooms=createRoomService(db,()=>now),lobby=createLobbyService(rooms,()=>now);
+ const rooms=createRoomService(db,()=>now),lobby=createLobbyService(rooms,()=>now,db);
  const call=(id,input)=>lobby('POST',id,input);
  const beat=(id,name=id,available=true,room)=>call(id,{action:'heartbeat',name,available,room});
  beat(a,'Алиса');beat(b,'Борис');beat(c,'Саша');
@@ -239,5 +239,41 @@ test('online, history and leaderboard link to the same public profile without ex
   assert.equal(post(a,'sync-progress',{endlessBest:-5,badges:0}).status,400);
   const restart=createRoomService(s.db,()=>16000);
   assert.equal(restart('POST',a,{action:'public-profile',publicId}).body.endlessBest,2345);
+ }finally{s.db.close()}
+});
+
+test('only reciprocal requests appear in the public list and removal clears both directions',()=>{
+ const s=setup();
+ try{
+  const post=(id,action,options={})=>s.rooms('POST',id,{action,...options}).body;
+  const key=s.beat(a,'Алиса').body.players.find(p=>p.name==='Борис').friendId;
+  const alice=s.beat(b,'Борис').body.players.find(p=>p.name==='Алиса').friendId;
+  const view=()=>post(c,'public-profile',{publicId:key}).friends;
+  post(a,'friend',{publicId:key,add:true});
+  post(a,'friend',{publicId:key,add:true});
+  assert.equal(view().length,0);
+  assert.equal(post(b,'social').events.length,1);
+  post(b,'friend',{publicId:alice,add:true});
+  assert.equal(view()[0].publicId,alice);
+  assert.equal(post(a,'social').events[0].mutual,1);
+  assert.equal(s.rooms('POST',a,{action:'friend',publicId:alice,add:true}).status,400);
+  const api=createRoomService(s.db,()=>12000);
+  assert.equal(api('POST',b,{action:'social'}).body.contacts.length,1);
+  post(a,'friend',{publicId:key,add:false});
+  assert.equal(view().length,0);
+  assert.equal(post(b,'social').contacts.length,0);
+ }finally{s.db.close()}
+});
+test('past invitations survive expiry and are visible only to participants',()=>{
+ const s=setup();
+ try{
+  s.call(b,{action:'heartbeat',available:true,name:'Борис',activity:'bot'});
+  assert.equal(s.beat(a,'Алиса').body.players.find(p=>p.name==='Борис').activity,'bot');
+  s.call(a,{action:'invite',to:s.bkey});
+  s.advance(200000);
+  const snapshot=s.beat(b,'Борис').body;
+  assert.equal(snapshot.past[0].status,'expired');
+  assert.equal(s.beat(c).body.past.length,0);
+  assert.ok(!JSON.stringify(snapshot.past).includes(a));
  }finally{s.db.close()}
 });

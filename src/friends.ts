@@ -1,39 +1,36 @@
 import {useSyncExternalStore} from 'react';
+import {notify} from './notifications';
 
-const key='block-friends-v1';
-type Friends=Record<string,string>;
-function read():Friends{
- try{
-  const raw=JSON.parse(localStorage.getItem(key)??'{}');
-  return Object.fromEntries(Object.entries(raw).filter(([,name])=>typeof name==='string')) as Friends;
- }catch{return {}}
-}
-let current=read();
+export type Person={name:string;publicId:string};
+type Contact=Person&{sent:number;received:number};
+export type Social={contacts:Contact[];events:(Person&{seq:number;at:number;mutual:number})[];day:string;dailyPlayed:boolean};
+export type Online={name:string;friendId:string;activity?:string;available:boolean;id:string};
+let state={contacts:[] as Contact[],players:[] as Online[],invite:null as null|((id:string)=>void)};
 const listeners=new Set<()=>void>();
-function publish(next:Friends){
- current=next;
+function subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}}
+export function useSocial(){return useSyncExternalStore(subscribe,()=>state)}
+export function publish(update:Partial<typeof state>){
+ state={...state,...update};
  listeners.forEach(fn=>fn());
 }
-function sync(event:StorageEvent){
- if(event.key===key||event.key===null)publish(read());
+export function receiveSocial(id:string,data:Social){
+ if(!data)return;
+ publish({contacts:data.contacts});
+ for(const e of [...data.events].reverse()){
+  notify(id,'friend-'+e.seq+'-'+e.at,e.mutual?'Теперь вы друзья · '+e.name:'Заявка в друзья · '+e.name,e.at,e);
+ }
+ if(!data.dailyPlayed)notify(id,'daily-'+data.day,'Доступно новое испытание дня');
 }
-function subscribe(fn:()=>void){
- listeners.add(fn);
- window.addEventListener('storage',sync);
- return ()=>{listeners.delete(fn);if(!listeners.size)window.removeEventListener('storage',sync)};
+let pending=false;
+export async function friendship(id:string,publicId:string,add:boolean){
+ if(pending)return;
+ pending=true;
+ try{
+  const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body:JSON.stringify({action:'friend',publicId,add}),signal:AbortSignal.timeout(8000)});
+  const data=await r.json();
+  if(!r.ok)throw Error(data.error);
+  receiveSocial(id,data);
+ }catch(e){window.dispatchEvent(new CustomEvent('friend-error',{detail:(e as Error).message}))}
+ finally{pending=false}
 }
-export function useFriends(){return useSyncExternalStore(subscribe,()=>current)}
-function save(next:Friends){
- try{localStorage.setItem(key,JSON.stringify(next))}catch{}
- publish(next);
-}
-export function toggleFriend({friendId,name}:{friendId:string;name:string}){
- const next={...current};
- if(Object.hasOwn(next,friendId))delete next[friendId];
- else next[friendId]=name;
- save(next);
-}
-export function refreshNames(players:{friendId:string;name:string}[]){
- const renamed=players.filter(p=>Object.hasOwn(current,p.friendId)&&current[p.friendId]!==p.name);
- if(renamed.length)save({...current,...Object.fromEntries(renamed.map(p=>[p.friendId,p.name]))});
-}
+export const activities:Record<string,string>={solo:'Тренировка',daily:'Испытание дня',create:'Дуэль',bot:'С ботом',attack:'Модификации',ranked:'На рейтинг',team:'Командный бой',coop:'Товарищество',race:'Гонка'};

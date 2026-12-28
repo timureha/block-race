@@ -9,7 +9,7 @@ function liveBoard({review,...game}:Game){return game}
 export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=Date.now){
@@ -55,6 +55,22 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
  const register=db.prepare('INSERT OR IGNORE INTO public_profiles(id,publicId) VALUES (?,?)');
  for(const row of db.prepare('SELECT id FROM ratings WHERE id NOT IN (SELECT id FROM public_profiles)').all() as {id:string}[])register.run(row.id,publicId(row.id));
 
+ db.exec(`CREATE TABLE IF NOT EXISTS follows(owner TEXT,peer TEXT,PRIMARY KEY(owner,peer));
+ CREATE INDEX IF NOT EXISTS followers ON follows(peer,owner);
+ CREATE TABLE IF NOT EXISTS friend_events(seq INTEGER PRIMARY KEY AUTOINCREMENT,recipient TEXT,actor TEXT,at INTEGER,mutual INTEGER);
+ CREATE INDEX IF NOT EXISTS events_for_player ON friend_events(recipient,seq);`);
+ function contacts(id:string){
+  return db.prepare(`SELECT name,publicId,
+   EXISTS(SELECT 1 FROM follows WHERE owner=? AND peer=p.id) AS sent,
+   EXISTS(SELECT 1 FROM follows WHERE peer=? AND owner=p.id) AS received
+   FROM public_profiles p JOIN ratings USING(id)
+   WHERE p.id IN (SELECT peer FROM follows WHERE owner=? UNION SELECT owner FROM follows WHERE peer=?) ORDER BY name`).all(id,id,id,id);
+ }
+ function social(id:string){
+  const events=db.prepare('SELECT seq,at,mutual,name,publicId FROM friend_events JOIN ratings ON actor=ratings.id JOIN public_profiles ON actor=public_profiles.id WHERE recipient=? ORDER BY seq DESC LIMIT 50').all(id);
+  const day=today();
+  return {contacts:contacts(id),events,day,dailyPlayed:!!db.prepare('SELECT 1 FROM daily_runs WHERE day=? AND id=?').get(day,id)};
+ }
  function publicProfile(viewer:string,key:unknown){
   if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))throw new ApiError('Некорректный профиль');
   const row=db.prepare('SELECT id,name,rating,wins,losses,draws,endlessBest,badges FROM ratings JOIN public_profiles USING(id) WHERE publicId=?').get(key);
@@ -66,7 +82,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
    COALESCE(SUM(a.result='draw'),0) AS draws
    FROM match_history a JOIN match_history b USING(code,round)
    WHERE a.id=? AND b.id=? AND a.mode IN ('friendly','ranked','attack','mixed','gold')`).get(viewer,target);
-  return {...info,onlineWins:streak(target).wins.length,rankedWins:streak(target,true).wins.length,versus};
+  return {...info,friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),onlineWins:streak(target).wins.length,rankedWins:streak(target,true).wins.length,versus};
  }
  function profile(id:string,name?:string):Rating{if(db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id).changes)register.run(id,publicId(id));if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
  function leaderboard(id:string){
@@ -189,6 +205,24 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
     const seed=dailySeed(day),sequence=buildSequence(seed,10000),room:Room={dailyDate:day,seed,sequence,target:1000000000,mode:'endless',players:[{id,name:playerName(input.name),game:fresh(seed,false,sequence)}],start:now(),end:null,winner:null,finished:false};
     db.exec('BEGIN IMMEDIATE');try{db.prepare('INSERT INTO daily_runs(day,id,code,name) VALUES (?,?,?,?)').run(day,id,code,playerName(input.name));db.prepare('INSERT INTO rooms(code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
     return {status:200,body:{code,...view(room,id,code)}};
+   }
+   if(input.action==='social')return {status:200,body:social(id)};
+   if(input.action==='friend'){
+    const peer=typeof input.publicId==='string'?db.prepare('SELECT id FROM public_profiles WHERE publicId=?').get(input.publicId)?.id:null;
+    if(typeof peer!=='string'||peer===id||typeof input.add!=='boolean')throw new ApiError('Игрок недоступен');
+    profile(id);
+    const reverse=db.prepare('SELECT 1 FROM follows WHERE owner=? AND peer=?').get(peer,id);
+    if(input.add){
+     const last=db.prepare('SELECT at FROM friend_events WHERE recipient=? AND actor=? ORDER BY seq DESC LIMIT 1').get(peer,id);
+     if(last&&now()-Number(last.at)<30000&&!reverse&&!db.prepare('SELECT 1 FROM follows WHERE owner=? AND peer=?').get(id,peer))throw new ApiError('Повтори заявку через 30 секунд',429);
+     if(db.prepare('INSERT OR IGNORE INTO follows VALUES (?,?)').run(id,peer).changes){
+      db.prepare('INSERT INTO friend_events(recipient,actor,at,mutual) VALUES (?,?,?,?)').run(peer,id,now(),Number(!!reverse));
+      db.prepare('DELETE FROM friend_events WHERE recipient=? AND seq NOT IN (SELECT seq FROM friend_events WHERE recipient=? ORDER BY seq DESC LIMIT 50)').run(peer,peer);
+     }
+    }else{
+     db.prepare('DELETE FROM follows WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)').run(id,peer,peer,id);
+    }
+    return {status:200,body:social(id)};
    }
    if(input.action==='public-profile')return {status:200,body:publicProfile(id,input.publicId)};
    if(input.action==='sync-progress'){

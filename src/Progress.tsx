@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {notify} from './notifications';
 import {combinedWins,winRun,type Run} from './streaks';
 import {readBotHistory} from './botHistory';
 import type {Placement} from './game';
@@ -37,6 +38,7 @@ export function useProgress(id:string,record:number,rating:{onlineRun:Run;ranked
   try{const saved=JSON.parse(localStorage.getItem(key)??'[]');if(Array.isArray(saved))previous=saved}catch{}
   const done=[effect?.allClear,effect&&(effect.rows.length+effect.cols.length)>=2,(effect?.game.streak??0)>=3,record>=1000,record>=5000,(effect?.goldBonus??0)>0,wins>=3,wins>=5,ranked>=3,hardWin];
   const next=badges.map((_,i)=>previous[i]||(done[i]?Date.now():0));
+  next.forEach((date,i)=>{if(date&&!previous[i])notify(id,'badge-'+i,'Получено достижение «'+badges[i][0]+'»')});
   setEarned(next);
   if(next.some((t,i)=>t&&!previous[i]))try{localStorage.setItem(key,JSON.stringify(next))}catch{}
  },[id,record,effect,wins,ranked,hardWin]);

@@ -2,13 +2,27 @@ import {publicId} from './publicId.ts';
 import {randomUUID} from 'node:crypto';
 import {createRoomService} from './rooms.ts';
 
-type Presence={key:string;friendId:string;name:string;seen:number;available:boolean;room?:string;lastInvite:number};
-type Invite={id:string;from:string;to:string;coop:boolean;teamBattle:boolean;race:boolean;room?:string;gold:boolean;attack:boolean;ranked:boolean;mode:'score'|'time'|'endless';target:number;duration:number;expires:number;status:'pending'|'accepted'|'declined'|'cancelled'|'expired';code?:string;acks:Set<string>};
-type Input={action?:unknown;name?:unknown;available?:unknown;room?:unknown;to?:unknown;invite?:unknown;coop?:unknown;teamBattle?:unknown;race?:unknown;gold?:unknown;attack?:unknown;ranked?:unknown;mode?:unknown;target?:unknown;duration?:unknown};
+type Presence={activity?:string;key:string;friendId:string;name:string;seen:number;available:boolean;room?:string;lastInvite:number};
+type Invite={archived?:boolean;id:string;from:string;to:string;coop:boolean;teamBattle:boolean;race:boolean;room?:string;gold:boolean;attack:boolean;ranked:boolean;mode:'score'|'time'|'endless';target:number;duration:number;expires:number;status:'pending'|'accepted'|'declined'|'cancelled'|'expired';code?:string;acks:Set<string>};
+type Input={activity?:unknown;action?:unknown;name?:unknown;available?:unknown;room?:unknown;to?:unknown;invite?:unknown;coop?:unknown;teamBattle?:unknown;race?:unknown;gold?:unknown;attack?:unknown;ranked?:unknown;mode?:unknown;target?:unknown;duration?:unknown};
 const ONLINE_TTL=30000,INVITE_TTL=60000;
 
 // Presence is intentionally ephemeral; durable rooms and rating remain in SQLite.
-export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,now=()=>Date.now()){
+export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,now=()=>Date.now(),db?:import('node:sqlite').DatabaseSync){
+ db?.exec('CREATE TABLE IF NOT EXISTS invite_log(owner TEXT,invite TEXT,at INTEGER,payload TEXT,PRIMARY KEY(owner,invite)); CREATE INDEX IF NOT EXISTS invite_time ON invite_log(owner,at)');
+ function archive(i:Invite){
+  if(!db||i.archived||i.status==='pending')return;
+  for(const owner of [i.from,i.to]){
+   const peer=owner===i.from?i.to:i.from;
+   const data={id:i.id,direction:owner===i.from?'outgoing':'incoming',status:i.status,name:people.get(peer)?.name??'Игрок',publicId:publicId(peer),ranked:i.ranked,attack:i.attack,gold:i.gold,race:i.race,teamBattle:i.teamBattle,coop:i.coop};
+   db.prepare('INSERT OR IGNORE INTO invite_log VALUES (?,?,?,?)').run(owner,i.id,Math.min(now(),i.expires),JSON.stringify(data));
+   db.prepare('DELETE FROM invite_log WHERE owner=? AND invite NOT IN (SELECT invite FROM invite_log WHERE owner=? ORDER BY at DESC LIMIT 30)').run(owner,owner);
+  }
+  i.archived=true;
+ }
+ function past(id:string){
+  return db?.prepare('SELECT at,payload FROM invite_log WHERE owner=? ORDER BY at DESC LIMIT 30').all(id).map(row=>({...JSON.parse(String(row.payload)),at:row.at}))??[];
+ }
  const people=new Map<string,Presence>(),invites=new Map<string,Invite>();
  const searches=new Map<string,{since:number;seen:number;ranked:boolean;rating:number}>(),matches=new Map<string,string>();
  const range=(since:number)=>Math.min(1000,100+Math.floor((now()-since)/15000)*100);
@@ -44,12 +58,14 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   for(const [key,i] of invites){
    if(i.status==='pending'&&i.room&&!allowedOutgoing(i))i.status='cancelled';
    if(i.status==='pending'&&(now()>=i.expires||!people.has(i.from)||!people.has(i.to)))i.status='expired';
+   archive(i);
    if(now()>i.expires+120000)invites.delete(key);
   }
  }
  function snapshot(id:string){
   const q=searches.get(id),code=matches.get(id);
-  return {quickMatch:code?{status:'matched',code}:q?{status:'searching',since:q.since,range:range(q.since),ranked:q.ranked}:null,serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,friendId:p.friendId,name:p.name,available:!active(p,key)&&!searches.has(key)&&!matches.has(key)})),
+  for(const i of invites.values())archive(i);
+  return {past:past(id),social:roomApi('POST',id,{action:'social'}).body,quickMatch:code?{status:'matched',code}:q?{status:'searching',since:q.since,range:range(q.since),ranked:q.ranked}:null,serverTime:now(),players:[...people].filter(([key,p])=>key!==id&&now()-p.seen<ONLINE_TTL).map(([key,p])=>({id:p.key,friendId:p.friendId,activity:p.activity,name:p.name,available:!active(p,key)&&!searches.has(key)&&!matches.has(key)})),
    invitations:[...invites.values()].filter(i=>(i.from===id||i.to===id)&&!i.acks.has(id)).map(i=>({id:i.id,direction:i.from===id?'outgoing':'incoming',name:people.get(i.from===id?i.to:i.from)?.name??'Игрок',recipient:i.from===id?people.get(i.to)?.key:undefined,coop:i.coop,teamBattle:i.teamBattle,race:i.race,gold:i.gold,attack:i.attack,ranked:i.ranked,mode:i.mode,target:i.target,duration:i.duration,expires:i.expires,status:i.status,code:i.status==='accepted'?i.code:undefined}))};
  }
  return function handle(method:string,id:string,input:Input){
@@ -58,6 +74,7 @@ export function createLobbyService(roomApi:ReturnType<typeof createRoomService>,
   clean();
   if(input.action==='heartbeat'){
    let p=people.get(id);if(!p){p={key:randomUUID(),friendId:publicId(id),name:'Игрок',seen:now(),available:true,lastInvite:-Infinity};people.set(id,p);roomApi('POST',id,{action:'profile',name:typeof input.name==='string'?input.name:'Игрок'});}
+   p.activity=typeof input.activity==='string'&&['solo','bot','create','attack','ranked','race','team','coop','daily'].includes(input.activity)?input.activity:undefined;
    p.seen=now();p.name=typeof input.name==='string'?input.name.trim().slice(0,20)||'Игрок':'Игрок';p.available=input.available===true;
    if(typeof input.room==='string'&&/^[A-F0-9]{8}$/i.test(input.room)){
     const r=roomApi('GET',id,{code:input.room});if(r.status===200&&'finished' in r.body&&!r.body.finished)p.room=input.room;

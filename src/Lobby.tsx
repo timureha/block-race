@@ -1,14 +1,15 @@
-import {useFriends,toggleFriend,refreshNames} from './friends';
+import {notify} from './notifications';
+import {useSocial,friendship,publish,receiveSocial,activities,type Social} from './friends';
 import {PlayerLink} from './PlayerLink';
 import {useEffect,useRef,useState} from 'react';
 import {Modifiers,initialMods,modName} from './Modifiers';
 import {createPortal} from 'react-dom';
 import {Users,X,Search,Star} from 'lucide-react';
 
-type Player={id:string;friendId:string;name:string;available:boolean};
+type Player={activity?:string;id:string;friendId:string;name:string;available:boolean};
 type Invitation={id:string;direction:'incoming'|'outgoing';name:string;recipient?:string;coop?:boolean;teamBattle?:boolean;race?:boolean;gold?:boolean;attack?:boolean;ranked:boolean;mode:'score'|'time'|'endless';target:number;duration:number;expires:number;status:'pending'|'accepted'|'declined'|'cancelled'|'expired';code?:string};
-type Snapshot={quickMatch?:{status:'searching'|'matched';code?:string;since?:number;range?:number;ranked?:boolean}|null;serverTime:number;players:Player[];invitations:Invitation[]};
-type Props={id:string;name:string;available:boolean;roomCode:string;inviteRoom?:{coop?:boolean;teamBattle?:boolean;race?:boolean;gold?:boolean;attack?:boolean;ranked?:boolean;mode?:'score'|'time'|'endless';target:number;duration?:number};open:boolean;onOpen:()=>void;onClose:()=>void;onMatch:(code:string)=>Promise<void>;onSearching:(value:boolean)=>void;onPrepareSearch:()=>Promise<void>;onNotice:(message:string)=>void};
+type Snapshot={past?:(Invitation&{at:number;publicId:string})[];social?:Social;quickMatch?:{status:'searching'|'matched';code?:string;since?:number;range?:number;ranked?:boolean}|null;serverTime:number;players:Player[];invitations:Invitation[]};
+type Props={activity:string;id:string;name:string;available:boolean;roomCode:string;inviteRoom?:{coop?:boolean;teamBattle?:boolean;race?:boolean;gold?:boolean;attack?:boolean;ranked?:boolean;mode?:'score'|'time'|'endless';target:number;duration?:number};open:boolean;onOpen:()=>void;onClose:()=>void;onMatch:(code:string)=>Promise<void>;onSearching:(value:boolean)=>void;onPrepareSearch:()=>Promise<void>;onNotice:(message:string)=>void};
 const rules=(i:Pick<Invitation,'mode'|'duration'|'target'>)=>i.mode==='endless'?'Общее поле · без цели и таймера':i.mode==='time'?`${i.duration} сек · больше очков`:`До ${i.target.toLocaleString('ru')} очков`;
 const kindName=(i:{coop?:boolean;teamBattle?:boolean;race?:boolean;gold?:boolean;attack?:boolean;ranked?:boolean})=>i.coop?'Товарищество':i.teamBattle?'Командный бой':i.race?'Гонка':i.attack||i.gold?modName(i):i.ranked?'Рейтинговая дуэль':'Дружеская дуэль';
 
@@ -20,6 +21,13 @@ export function Lobby(props:Props){
  const requestInFlight=useRef(false),joining=useRef(false),handled=useRef(new Set<string>()),seenIncoming=useRef(new Set<string>());
  async function request(body:object){const p=latest.current;const response=await fetch('/api/lobby',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+p.id},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});const result=await response.json() as Snapshot & {error?:string};if(!response.ok)throw Error(result.error||'Не удалось связаться с игроками');return result;}
  async function receive(data:Snapshot){
+  if(data.social)receiveSocial(latest.current.id,data.social);
+  publish({players:data.players});
+  for(const i of [...(data.past??[]),...data.invitations]){
+   const incoming=i.direction==='incoming';
+   const label=i.status==='pending'?(incoming?'Приглашение от':'Приглашение для'):({accepted:'Принято',declined:'Отклонено',cancelled:'Отменено',expired:'Время истекло'})[i.status];
+   notify(latest.current.id,'invite-'+i.id+i.status,label+' · '+i.name+' · '+kindName(i),('at' in i?Number(i.at):Date.now()),'publicId' in i?{publicId:String(i.publicId),name:i.name}:undefined,incoming&&i.status==='pending');
+  }
   setState(data);setConnected(true);latest.current.onSearching(!!data.quickMatch);
   const incoming=data.invitations.filter(i=>i.direction==='incoming'&&i.status==='pending'&&!seenIncoming.current.has(i.id));
   if(incoming.length){incoming.forEach(i=>seenIncoming.current.add(i.id));setSelected(null);setInviteOpen(true);latest.current.onClose();}
@@ -30,17 +38,29 @@ export function Lobby(props:Props){
    else{handled.current.add(invitation.id);if(invitation.direction==='outgoing')latest.current.onNotice(invitation.status==='declined'?'Игрок отклонил приглашение':invitation.status==='expired'?'Время приглашения истекло':'Приглашение отменено');void request({action:'ack',invite:invitation.id}).catch(()=>{});}
   }
  }
- async function heartbeat(){if(!latest.current.id||requestInFlight.current)return;requestInFlight.current=true;try{const p=latest.current;await receive(await request({action:'heartbeat',name:p.name,available:p.available,room:p.roomCode}));}catch{setConnected(false)}finally{requestInFlight.current=false}}
+ async function heartbeat(){if(!latest.current.id||requestInFlight.current)return;requestInFlight.current=true;try{const p=latest.current;await receive(await request({action:'heartbeat',activity:p.activity,name:p.name,available:p.available,room:p.roomCode}));}catch{setConnected(false);publish({players:[],invite:null})}finally{requestInFlight.current=false}}
  useEffect(()=>{if(!props.id)return;void heartbeat();const timer=setInterval(()=>void heartbeat(),3000);const visible=()=>{if(document.visibilityState==='visible')void heartbeat()};document.addEventListener('visibilitychange',visible);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',visible)}},[props.id]);
- useEffect(()=>{void heartbeat()},[props.available,props.roomCode,props.name]);
+ useEffect(()=>{void heartbeat()},[props.available,props.roomCode,props.name,props.activity]);
  async function act(action:string,invite?:string){if(busy)return;setBusy(true);try{await receive(await request(action==='invite'?{action,to:selected?.id,attack:kind==='attack'&&mods.attack,gold:kind==='attack'&&mods.gold,ranked:kind==='ranked',coop:kind==='coop',teamBattle:kind==='team',race:kind==='race',room:props.inviteRoom?props.roomCode:undefined,mode,target,duration}:{action,invite}));if(action==='invite')setSelected(null);if(action==='decline'||action==='cancel')setInviteOpen(false);}catch(e){props.onNotice((e as Error).message);void heartbeat()}finally{setBusy(false)}}
  async function quick(action:'search-start'|'search-cancel'){if(busy)return;setBusy(true);try{if(action==='search-start'){await props.onPrepareSearch();await request({action:'heartbeat',name:props.name,available:true,room:''})}const data=await request({action,ranked:quickRanked});await receive(data);if(action==='search-start'&&data.quickMatch?.status==='searching')props.onClose();}catch(e){props.onNotice((e as Error).message)}finally{setBusy(false)}}
  const pending=state.invitations.filter(i=>i.status==='pending'),incoming=pending.filter(i=>i.direction==='incoming'),outgoing=pending.find(i=>i.direction==='outgoing');
  const canInvite=!state.quickMatch&&(props.available||!!props.inviteRoom);
  const blocked=(playerId:string)=>!!outgoing&&!props.inviteRoom?.race&&!props.inviteRoom?.teamBattle&&!props.inviteRoom?.coop||pending.some(i=>i.direction==='outgoing'&&i.recipient===playerId);
  const [friendsOnly,setFriendsOnly]=useState(false);
- const friends=useFriends();
- useEffect(()=>refreshNames(state.players),[state.players]);
+ const {contacts}=useSocial();
+ const friends=Object.fromEntries(contacts.filter(p=>p.sent&&p.received).map(p=>[p.publicId,p.name]));
+ useEffect(()=>{
+  publish({invite:canInvite&&connected?(key:string)=>{
+   const p=state.players.find(v=>v.friendId===key);
+   if(p?.available&&!blocked(p.id))choosePlayer(p);
+   else props.onNotice('Игрок занят или уже приглашён');
+  }:null});
+ },[state,canInvite,connected]);
+ useEffect(()=>{
+  const error=(e:Event)=>latest.current.onNotice((e as CustomEvent).detail);
+  window.addEventListener('friend-error',error);
+  return()=>window.removeEventListener('friend-error',error);
+ },[]);
  const online=new Map(state.players.map(p=>[p.friendId,p]));
  const list=friendsOnly?Object.entries(friends).map(([friendId,name])=>online.get(friendId)??{id:'',friendId,name,available:false}):state.players;
  const players=list.filter(p=>p.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a,b)=>Number(b.available)-Number(a.available)||Number(!!b.id)-Number(!!a.id)||a.name.localeCompare(b.name));
@@ -52,13 +72,13 @@ export function Lobby(props:Props){
   <button className="nav-button online-button" aria-label="Игроки онлайн" title="Игроки онлайн" onClick={props.onOpen}><Users size={17}/><span>{state.quickMatch?'Поиск…':'Онлайн'}</span><b>{state.quickMatch?'◌':connected?state.players.length:'…'}</b>{incoming.length>0&&<i className="notification-dot"/>}</button>
   {!inviteOpen&&!state.quickMatch&&pending.length>0&&<button className="invite-notification" onClick={()=>{setSelected(null);setInviteOpen(true);props.onClose()}} aria-live="polite">{incoming.length?`${incoming[0].name} приглашает в игру`:'Приглашение отправлено · ждём ответа'} <b>Открыть</b></button>}
   {props.open&&createPortal(<div className="modal-backdrop" onClick={props.onClose}><section className="modal lobby-modal" role="dialog" aria-modal="true" aria-label="Игроки онлайн" onClick={e=>e.stopPropagation()}><button className="close icon" aria-label="Закрыть список игроков" onClick={props.onClose}><X/></button><h2>Игроки онлайн <small>{connected?state.players.length:'…'}</small></h2>
-   {!connected?<p role="status">Подключаемся к игрокам…</p>:<p className="lobby-description">Звёздочка сохраняет друга в этом браузере.</p>}
+   {!connected?<p role="status">Подключаемся к игрокам…</p>:<p className="lobby-description">Звёздочка отправляет заявку. Дружба станет взаимной после ответа.</p>}
    {!canInvite&&!state.quickMatch&&<p className="rating-notice">Заверши текущий матч, чтобы отправлять приглашения.</p>}
    <div className="targets friend-tabs">{['Онлайн','Друзья · '+Object.keys(friends).length].map((label,i)=><button key={i} className={friendsOnly===!!i?'chosen':''} onClick={()=>{setFriendsOnly(!!i);setQuery('')}}>{label}</button>)}</div>
    {(!friendsOnly||state.quickMatch)&&<section className="quick-search"><h3>Быстрый поиск</h3><p>Дуэль на 60 секунд с близким по рейтингу соперником. Пока ждёшь, можно тренироваться.</p>{state.quickMatch?<><p role="status">{state.quickMatch.status==='matched'?'Соперник найден! Подключаемся…':`Поиск: ${Math.max(0,Math.floor((state.serverTime-(state.quickMatch.since??state.serverTime))/1000))} сек · рейтинг ±${state.quickMatch.range}`}</p><button className="secondary" disabled={busy||state.quickMatch.status==='matched'} onClick={()=>quick('search-cancel')}>Отменить поиск</button></>:<><div className="targets"><button className={!quickRanked?'chosen':''} onClick={()=>setQuickRanked(false)}>Дружеская</button><button className={quickRanked?'chosen':''} onClick={()=>setQuickRanked(true)}>На рейтинг</button></div><p>{quickRanked?'Победа +25–50 · поражение −25 · ничья 0':'Матч не влияет на рейтинг'}</p><button className="primary" disabled={busy||!connected||!props.available} onClick={()=>quick('search-start')}>Найти соперника</button></>}</section>}
    {pending.length>0&&<button className="secondary" onClick={()=>{setSelected(null);setInviteOpen(true);props.onClose()}}>Приглашения · {pending.length}</button>}
    <label className="player-search"><Search size={17}/><input aria-label="Поиск игрока по имени" placeholder="Поиск по имени" maxLength={20} value={query} onChange={e=>setQuery(e.target.value)}/></label>
-   <div className="online-list">{connected&&players.length===0&&<p>{query?'По этому имени никого нет.':friendsOnly?'Отметь звёздочкой игрока во вкладке «Онлайн».':'Пока никого нет. Другу достаточно открыть сайт — он появится здесь.'}</p>}{connected&&players.map(p=><div className="online-player" key={p.friendId}><button className="friend-star" disabled={!p.friendId} aria-pressed={Object.hasOwn(friends,p.friendId)} aria-label={(Object.hasOwn(friends,p.friendId)?'Убрать из друзей — ':'В друзья — ')+p.name} onClick={()=>toggleFriend(p)}><Star size={18}/></button><span className={'presence-dot '+(!p.id?'offline':p.available?'':'occupied')}/><div><PlayerLink viewer={props.id} player={{name:p.name,publicId:p.friendId}}/><small>{!p.id?'Не в сети':p.available?'Готов к игре':'В матче'}</small></div><button className="secondary" disabled={busy||!canInvite||!p.available||blocked(p.id)} onClick={()=>choosePlayer(p)}>Пригласить</button></div>)}</div>
+   <div className="online-list">{connected&&players.length===0&&<p>{query?'По этому имени никого нет.':friendsOnly?'Здесь появятся взаимные друзья.':'Пока никого нет. Другу достаточно открыть сайт — он появится здесь.'}</p>}{connected&&players.map(p=><div className="online-player" key={p.friendId}><button className="friend-star" disabled={!p.friendId} aria-pressed={contacts.some(c=>c.publicId===p.friendId&&!!c.sent)} aria-label={(Object.hasOwn(friends,p.friendId)?'Убрать из друзей — ':'В друзья — ')+p.name} onClick={()=>friendship(props.id,p.friendId,!contacts.some(c=>c.publicId===p.friendId&&c.sent))}><Star size={18}/></button><span className={'presence-dot '+(!p.id?'offline':p.available?'':'occupied')}/><div><PlayerLink viewer={props.id} player={{name:p.name,publicId:p.friendId}}/><small>{!p.id?'Не в сети':activities[p.activity??'']??(p.available?'Готов к игре':'В матче')}{contacts.some(c=>c.publicId===p.friendId&&c.received&&!c.sent)&&' · Входящая заявка'}</small></div><button className="secondary" disabled={busy||!canInvite||!p.available||blocked(p.id)} onClick={()=>choosePlayer(p)}>Пригласить</button></div>)}</div>
   </section></div>,document.body)}
   {inviteOpen&&(selected||pending.length>0)&&createPortal(<div className="modal-backdrop invitation-backdrop" onClick={closeInvite}><section className="modal invitation-modal" role="dialog" aria-modal="true" aria-label="Приглашение в игру" onClick={e=>e.stopPropagation()}><button className="close icon" aria-label="Закрыть приглашение" onClick={closeInvite}><X/></button>{invitePanel}</section></div>,document.body)}
  </>;

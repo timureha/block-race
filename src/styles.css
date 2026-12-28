@@ -341,3 +341,14 @@ body .piece-slot.dragging .shape{opacity:.32}
 .history-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .modal input[type=search]+.match-history{margin-top:10px}
 body .player-card .friend-action[aria-pressed=true]{color:var(--lime);border-color:var(--lime);background:var(--hover)}
+
+.bell{position:relative}
+.bell small{position:absolute;top:-2px;right:-1px;background:var(--lime);color:var(--accent-ink);padding:2px 4px;line-height:1;font-size:10px;border-radius:20px}
+.social-list summary{font-size:14px;font-weight:750;cursor:pointer;padding:8px 0}
+.social-list>div{display:flex;align-items:center;justify-content:space-between;font-size:13px;border-bottom:1px solid var(--line);gap:8px}
+.social-list small{flex:none}
+.notice{padding:10px 12px;border-radius:12px;background:var(--surface);margin:7px 0;font-size:13px;overflow-wrap:anywhere}
+.notice small{display:block;margin:4px 0;font-size:11px}
+body .modal .mode-grid .mode-count{font-size:11px;margin-top:auto;color:var(--lime)}
+@media(max-width:420px){.compact-app .header-right .icon{padding:4px;min-width:26px}.compact-app .header-right{gap:2px}.compact-app .brand{gap:4px;font-size:18px}.compact-app .rating-badge{padding:5px}}
+@media(max-width:355px){.compact-app .brand-icon{display:none}.compact-app .header-right .icon{padding:2px}}

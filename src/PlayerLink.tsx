@@ -1,4 +1,4 @@
-import {useFriends,toggleFriend} from './friends';
+import {useSocial,friendship,activities} from './friends';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {UserRound,X,Star} from 'lucide-react';
@@ -6,7 +6,7 @@ import {Rank} from './Rank';
 import {badges} from './Progress';
 
 export type Participant={name:string;publicId:string};
-type Profile={name:string;rating:number;wins:number;losses:number;draws:number;
+type Profile={friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;onlineWins:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
 
@@ -37,8 +37,16 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
    .catch(()=>{if(!controller.signal.aborted)setError('Не удалось открыть профиль')});
   return()=>controller.abort();
  },[viewer,player.publicId,attempt]);
- const friends=useFriends();
- const saved=Object.hasOwn(friends,player.publicId);
+ const social=useSocial();
+ const relation=social.contacts.find(c=>c.publicId===player.publicId);
+ const saved=!!relation?.sent;
+ const online=social.players.find(p=>p.friendId===player.publicId);
+ const [message,setMessage]=useState('');
+ useEffect(()=>{
+  const error=(e:Event)=>setMessage((e as CustomEvent).detail);
+  window.addEventListener('friend-error',error);
+  return()=>window.removeEventListener('friend-error',error);
+ },[]);
  const versus=data?.versus;
  const earned=badges.filter((_,i)=>data&&data.badges&(1<<i));
  return <dialog className="modal player-card" aria-label="Профиль игрока" ref={dialog} onCancel={close} onClick={e=>{
@@ -57,12 +65,28 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
     <div><b>{data.wins+data.losses+data.draws}</b>Рейтинговых игр</div>
    </div>
    <p>На рейтинг · {data.wins} побед · {data.losses} поражений · {data.draws} ничьих</p>
-   {versus&&<button type="button" className="secondary friend-action" aria-pressed={saved} onClick={()=>toggleFriend({friendId:player.publicId,name:data.name})}>
-    <Star size={16} fill={saved?'currentColor':'none'}/>{saved?'Убрать из друзей':'Добавить в друзья'}
+   {versus&&<button type="button" className="secondary friend-action" aria-pressed={saved} onClick={()=>friendship(viewer,player.publicId,!saved)}>
+    <Star size={16} fill={saved?'currentColor':'none'}/>{saved?(relation?.received?'Убрать из друзей':'Отменить заявку'):relation?.received?'Принять заявку':'Добавить в друзья'}
    </button>}
+   {online&&<small>{activities[online.activity??'']??'Онлайн'}</small>}
+   {message&&<p role="status">{message}</p>}
+   {versus&&<button className="primary" disabled={!online?.available||!social.invite} onClick={()=>{close();social.invite?.(player.publicId)}}>{!online?'Не в сети':!online.available?'Игрок занят':!social.invite?'Приглашения недоступны':'Пригласить в матч'}</button>}
+   <FriendList viewer={viewer} friends={data.friends}/>
    {versus&&<section className="versus-score"><b>Ваши дуэли</b>{versus.matches?<p>Твои победы — {versus.wins} · Поражения — {versus.losses} · Ничьи — {versus.draws}</p>:<p>Вы ещё не играли друг против друга.</p>}</section>}
    <h3>Достижения · {earned.length} / {badges.length}</h3>
    <div className="public-badges">{earned.map(([name,task])=><span key={name} title={task}>★ {name}</span>)}</div>
   </>}
  </dialog>
+}
+
+export function FriendList({viewer,friends}:{viewer:string;friends?:Participant[]}){
+ const {contacts,players}=useSocial();
+ const list=friends??contacts.filter(c=>c.sent&&c.received);
+ return <details className="social-list"><summary>Друзья · {list.length}</summary>
+ {list.length===0&&<small>Пока нет взаимных друзей</small>}
+ {list.map(p=>{
+  const live=players.find(v=>v.friendId===p.publicId);
+  return <div key={p.publicId}><PlayerLink viewer={viewer} player={p}/><small>{live?activities[live.activity??'']??'Онлайн':'Не в сети'}</small></div>
+ })}
+ </details>
 }

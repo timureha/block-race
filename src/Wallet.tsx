@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {Coins} from 'lucide-react';
-import type {Progress} from './quests';
+import type {Tracker} from './quests';
 import {coins} from './prices';
 
-type Request=({action:'quests'}&Progress)|{action:'buy'|'frame';item:string}|{action:'balance'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
+type Request=({action:'quests'}&Tracker)|{action:'buy'|'frame';item:string}|{action:'balance'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
 export function useWallet(id:string,profile:boolean,finished:boolean,day?:string,botWin?:string){
  const [balance,setBalance]=useState<number|null>(null);
  const [error,setError]=useState('');

@@ -115,7 +115,7 @@ test('remote shop submits fixed prices and returns only owned cosmetics',async t
  const {tasks,...purchase}=result.body;assert.deepEqual(tasks.counts,[0,0,0]);
  assert.deepEqual(purchase,{balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
 });
-import {dailyGoals,advance,combine,utcDay,earned} from '../src/quests.ts';
+import {dailyGoals,advance,combine,utcDay,earned,tracker,weeklyGoals,weekStart,ahead} from '../src/quests.ts';
 test('tasks rotate at UTC midnight and count actual player placements, not other days',()=>{
  const day='2026-03-04',next=utcDay(Date.parse(day+'T23:59:59Z')+1000);
  assert.equal(next,'2026-03-05');
@@ -142,15 +142,46 @@ test('daily coins, including the bonus, are paid once and stale saves cannot rol
  assert.equal((await save(goals)).body.balance,35);
  assert.equal((await save(goals)).body.balance,35);
  const state=await createWallet(db).api(a,{action:'balance'});
- assert.deepEqual(state.body.tasks,{day,counts:goals});
+ assert.deepEqual(state.body.tasks,tracker(day,{day,counts:goals}));
  assert.equal(await balance(b,w),0);
  for(const counts of [[-1,0,0],[1,2],['4',2,1],[goals[0]+1,0,0]])assert.equal((await save(counts)).status,400);
  assert.equal((await w.api(a,{action:'quests',day:'2000-01-01',counts:goals})).status,400);
 });
 test('remote progress is restored after losing the local store',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
- const day=utcDay(),tasks={day,counts:[1,1,0]};
+ const day=utcDay(),tasks=tracker(day,{day,counts:[1,1,0]});
  const w=createWallet(db,async()=>[10,1,'none','',JSON.stringify(tasks)]);
  assert.deepEqual((await w.api(a,{action:'balance'})).body.tasks,tasks);
  assert.deepEqual((await createWallet(db).api(a,{action:'balance'})).body.tasks,tasks);
+});
+test('daily and weekly progress advance together, reset only at the respective UTC boundaries',()=>{
+ const day='2026-12-31',monday='2026-12-28';
+ assert.equal(weekStart(day),monday);
+ assert.equal(weekStart('2027-01-03'),monday);
+ assert.equal(weekStart('2027-01-04'),'2027-01-04');
+ const start=tracker(day);
+ const move={cells:4,lines:2,points:210};
+ const after={...advance(start,move),week:advance(start.week,move,true)};
+ assert.ok(ahead(after,start));
+ assert.ok(after.counts[0]>0&&after.week.counts[0]>0);
+ const friday=tracker('2027-01-01',after);
+ assert.deepEqual(friday.counts,[0,0,0]);assert.deepEqual(friday.week,after.week);
+ assert.deepEqual(tracker('2027-01-04',friday).week.counts,[0,0,0]);
+ let week=friday.week;
+ for(let i=0;i<200;i++)week=advance(week,move,true);
+ assert.deepEqual(earned(week,true),[25,40,60,25]);
+});
+test('weekly rewards persist across sync retries and old clients and reject invalid periods',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ createRoomService(db);const w=createWallet(db),day=utcDay(),monday=weekStart(day);
+ const counts=dailyGoals(day).map(g=>g.goal),goals=weeklyGoals(monday).map(g=>g.goal);
+ const post=week=>w.api(a,{action:'quests',day,counts,week});
+ assert.equal((await post({day:'1900-01-01',counts:goals})).status,400);
+ assert.equal((await post({day:monday,counts:[goals[0]+1,0,0]})).status,400);
+ assert.equal((await post({day:monday,counts:[goals[0],0,0]})).body.balance,60);
+ assert.equal((await post({day:monday,counts:goals})).body.balance,185);
+ assert.equal((await post({day:monday,counts:goals})).body.balance,185);
+ assert.deepEqual((await post(undefined)).body.tasks.week.counts,goals);
+ assert.equal(await balance(a,createWallet(db)),185);
+ assert.equal(await balance(b,w),0);
 });

@@ -59,3 +59,19 @@ body .compact-app .game-nav .nav-button{flex:0 0 auto;min-width:36px;min-height:
 @media(max-resolution:1.65dppx) and (max-height:680px){
  .compact-app .bot-mini-board{width:71px;height:71px}
 }
+.quest-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.quest-tabs button{font-weight:750;border:1px solid var(--line);border-radius:11px;padding:10px 3px;background:var(--surface);color:var(--ink);font-size:14px}
+.quest-tabs button[aria-pressed=true]{background:var(--lime);color:var(--accent-ink)}
+.appearance h3{display:flex;justify-content:space-between;align-items:center;font-size:15px;margin:16px 0 6px}
+.appearance h3 small{color:var(--soft);font-size:12px}
+.appearance :is(.theme-picker,.skin-picker){margin-top:7px}
+.appearance :is(.theme-picker,.skin-picker) button{position:relative;min-width:0;min-height:62px;padding:10px 0 6px}
+.appearance button .item-mark{position:absolute;top:3px;right:3px;background:var(--panel);color:var(--soft);border-radius:50%;box-sizing:content-box;padding:2px;stroke-width:2.4}
+.appearance button[aria-pressed=true] .item-mark{color:var(--lime)}
+.appearance .skin-picker i{width:clamp(14px,4.4vw,20px);height:auto;aspect-ratio:1}
+@media(max-width:385px){
+ .appearance button .item-mark{width:11px;height:11px;top:2px;right:2px}
+ .appearance :is(.theme-picker,.skin-picker) button{font-size:11px}
+ .appearance .skin-picker button{padding-top:15px}
+}
+.compact-app .toast{pointer-events:none;width:max-content;max-width:90vw;text-align:center;padding:11px 16px}

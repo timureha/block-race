@@ -1,6 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
-import {catalog,type Category,type Item} from './catalog';
+import {catalog,free,findItem,type Category,type Item} from './catalog';
 import {Gold,type useWallet} from './Wallet';
 import './shopArt';
 import './shop.css';
@@ -8,16 +8,7 @@ import './shop.css';
 const tabs={skin:'Блоки',theme:'Темы',frame:'Рамки',mine:'Мои вещи'};
 const defaults:Record<Category,string>={skin:'default',theme:'dark',frame:'none'};
 const storage={skin:'block-skin',theme:'block-theme-v1'};
-const free:Item[]=[
- {id:'default',name:'Стандарт',category:'skin',price:0},
- {id:'classic',name:'Классика',category:'skin',price:0},
- {id:'bright',name:'Яркие',category:'skin',price:0},
- {id:'dark',name:'Тёмная',category:'theme',price:0},
- {id:'light',name:'Светлая',category:'theme',price:0},
- {id:'neon',name:'Неон',category:'theme',price:0},
- {id:'space',name:'Космос',category:'theme',price:0},
- {id:'none',name:'Без рамки',category:'frame',price:0}
-];
+
 
 export function ShopButton({open,frame,name}:{open:()=>void;frame:string;name:string}){
  return <button className="shop-link" onClick={open}>
@@ -30,9 +21,10 @@ function Sample({item,name}:{item:Item;name:string}){
  if(item.category==='theme')return <span className="scene" data-scene={item.id}><i/><i/><i/></span>;
  return <span className="shop-pieces" data-skin={item.id}>{[1,1,3,3,3,1,2,2,3,4,5,5,2,4,4].map((c,i)=><i key={i} className={'c'+c}/>)}</span>
 }
-export function Shop({wallet,name,back}:{wallet:ReturnType<typeof useWallet>;name:string;back:()=>void}){
- const [tab,setTab]=useState<keyof typeof tabs>('skin');
- const [preview,select]=useState<Item|null>(null);
+export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnType<typeof useWallet>;name:string;back:()=>void}){
+ const selected=findItem(initial);
+ const [tab,setTab]=useState<keyof typeof tabs>(selected?.category??'skin');
+ const [preview,select]=useState<Item|null>(selected??null);
  const [busy,setBusy]=useState(false),[message,report]=useState('');
  const current=useRef({theme:document.body.dataset.theme??defaults.theme,skin:document.body.dataset.skin??defaults.skin});
  const owns=(i:Item)=>!i.price||wallet.owned.includes(i.id);

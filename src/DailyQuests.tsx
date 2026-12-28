@@ -1,18 +1,19 @@
 import {useEffect,useRef,useState} from 'react';
 import {ListChecks,Check,Gift} from 'lucide-react';
-import {combine,advance,utcDay,dailyGoals,bonus,earned,type QuestMove,type Progress} from './quests';
+import {tracker,ahead,weeklyGoals,weeklyBonus,advance,utcDay,dailyGoals,bonus,earned,type QuestMove,type Tracker} from './quests';
 import {read,write,notify} from './notifications';
 import {Gold,type useWallet} from './Wallet';
 
 export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s:string)=>void){
  const key='block-quests:'+id;
- const current=useRef(combine(utcDay()));
- const synced=useRef(combine(utcDay()));
+ const [initial]=useState(()=>tracker(utcDay()));
+ const current=useRef(initial);
+ const synced=useRef(initial);
  const [,render]=useState(0);
  const saving=useRef(false),moves=useRef(0);
  const [failed,setFailed]=useState(false);
- const changed=()=>current.current.counts.some((v,i)=>v>synced.current.counts[i]);
- function update(next:Progress){
+ const changed=()=>ahead(current.current,synced.current);
+ function update(next:Tracker){
   current.current=next;
   write(key,next);
   render(n=>n+1);
@@ -20,7 +21,7 @@ export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s
  function rollover(){
   const day=utcDay();
   if(current.current.day!==day){
-   synced.current=combine(day);update(combine(day));moves.current=0;setFailed(false);
+   synced.current=tracker(day,synced.current);update(tracker(day,current.current));moves.current=0;setFailed(false);
   }
  }
  async function save(){
@@ -38,29 +39,30 @@ export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s
  function record(move:QuestMove){
   if(!id)return;
   rollover();
-  const prev=current.current,next=advance(prev,move);
-  if(next.counts.every((v,i)=>v===prev.counts[i]))return;
+  const prev=current.current,next={...advance(prev,move),week:advance(prev.week,move,true)};
+  if(!ahead(next,prev))return;
   update(next);
-  const old=earned(prev);
-  if(++moves.current>=15||earned(next).some((amount,i)=>amount>old[i]))void save();
+  const old=earned(prev),oldWeek=earned(prev.week,true);
+  if(++moves.current>=15||earned(next).some((amount,i)=>amount>old[i])||earned(next.week,true).some((amount,i)=>amount>oldWeek[i]))void save();
  }
  useEffect(()=>{
   if(!id)return;
   const day=utcDay();
-  synced.current=combine(day);
-  update(combine(day,read<Progress|null>(key,null)));
+  synced.current=tracker(day);
+  update(tracker(day,read<Tracker|null>(key,null)));
   function receive(event:Event){
-   const data=(event as CustomEvent<{id:string;tasks:Progress}>).detail;
+   const data=(event as CustomEvent<{id:string;tasks:Tracker}>).detail;
    if(data.id!==id||data.tasks.day!==utcDay())return;
    rollover();
-   const before=earned(synced.current);
-   synced.current=combine(data.tasks.day,synced.current,data.tasks);
+   const before=earned(synced.current),priorWeek=earned(synced.current.week,true);
+   synced.current=tracker(data.tasks.day,synced.current,data.tasks);
    const reward=earned(synced.current).reduce((sum,v,i)=>sum+v-before[i],0);
-   if(reward&&saving.current){
-    const text='Задания дня · +'+reward+' монет';
-    toast(text);notify(id,'quests-'+data.tasks.day+'-'+earned(synced.current).join('-'),text,Date.now(),undefined,false);
+   const weekly=earned(synced.current.week,true).reduce((sum,v,i)=>sum+v-priorWeek[i],0);
+   if((reward||weekly)&&saving.current){
+    const text=(weekly?(reward?'Задания дня и недели':'Задания недели'):'Задания дня')+' · +'+(reward+weekly)+' монет';
+    toast(text);notify(id,'quests-'+data.tasks.day+'-'+[...earned(synced.current),...earned(synced.current.week,true)].join('-'),text,Date.now(),undefined,false);
    }
-   update(combine(data.tasks.day,current.current,synced.current));
+   update(tracker(data.tasks.day,current.current,synced.current));
    if(changed()&&!saving.current)void save();
   }
   window.addEventListener('quest-sync',receive);
@@ -82,27 +84,37 @@ export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s
 }
 type Tasks=ReturnType<typeof useQuests>;
 export function QuestButton({tasks,open}:{tasks:Tasks;open:()=>void}){
- const count=earned(tasks.synced).slice(0,3).filter(Boolean).length;
- return <button className="nav-button quest-link" title="Задания дня" aria-label="Задания дня" onClick={()=>{void tasks.save();open()}}>
-  <ListChecks size={18}/><span>Задания</span><b>{count===3?'✓':count+'/3'}</b>
+ const count=completed(tasks.synced,false)+completed(tasks.synced,true);
+ return <button className="nav-button quest-link" title="Задания дня и недели" aria-label="Задания дня и недели" onClick={()=>{void tasks.save();open()}}>
+  <ListChecks size={18}/><span>Задания</span><b>{count===6?'✓':count+'/6'}</b>
  </button>
 }
+function completed(p:Tracker,weekly:boolean){
+ return earned(weekly?p.week:p,weekly).slice(0,3).filter(Boolean).length;
+}
 export function DailyQuests({tasks,shop}:{tasks:Tasks;shop:()=>void}){
- const {progress,synced}=tasks;
- const goals=dailyGoals(progress.day),paid=earned(synced);
+ const [weekly,setWeekly]=useState(()=>completed(tasks.synced,false)===3&&completed(tasks.synced,true)<3);
+ const progress=weekly?tasks.progress.week:tasks.progress;
+ const goals=(weekly?weeklyGoals:dailyGoals)(progress.day);
+ const paid=earned(weekly?tasks.synced.week:tasks.synced,weekly);
+ const extra=weekly?weeklyBonus:bonus;
+ const total=goals.reduce((sum,g)=>sum+g.reward,extra);
  const [now,tick]=useState(Date.now);
  useEffect(()=>{const t=setInterval(()=>tick(Date.now()),1000);return()=>clearInterval(t)},[]);
- const remaining=86400-Math.floor(now/1000)%86400;
- const time=[Math.floor(remaining/3600),Math.floor(remaining/60)%60,remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
+ const remaining=Math.max(0,Math.ceil((Date.parse(progress.day+'T00:00:00Z')+(weekly?7:1)*86400000-now)/1000));
+ const days=Math.floor(remaining/86400);
+ const time=[Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
  return <section className="quests">
-  <h2>Задания дня</h2><p>До обновления · {time}</p>
+  <h2>Задания</h2>
+  <div className="quest-tabs">{[false,true].map(w=><button key={String(w)} aria-pressed={weekly===w} onClick={()=>setWeekly(w)}>{w?'Неделя':'День'} · {completed(tasks.synced,w)}/3</button>)}</div>
+  <p>До обновления · {days>0&&days+' д. '}{time}</p>
   {goals.map((g,i)=><div key={i} className="quest-row">
    <strong>{g.label}</strong><Gold value={g.reward}/>
-   <progress value={progress.counts[i]} max={g.goal}/><small>{paid[i]?<><Check size={14}/> Получено</>:progress.counts[i]+' / '+g.goal}</small>
+   <progress aria-label={g.label} value={progress.counts[i]} max={g.goal}/><small>{paid[i]?<><Check size={14}/> Получено</>:progress.counts[i]+' / '+g.goal}</small>
   </div>)}
-  <div className="quest-row"><strong><Gift size={18}/> {paid[3]?'Бонус получен':'Выполни все три'}</strong><Gold value={bonus}/></div>
+  <div className="quest-row"><strong><Gift size={18}/> {paid[3]?'Бонус получен':'Выполни все три'}</strong><Gold value={extra}/></div>
   {tasks.failed&&<button className="text-button" onClick={()=>void tasks.save()}>Повторить синхронизацию</button>}
-  <p>Учитываются твои ходы во всех режимах. Монеты начисляются автоматически. Новый набор в 00:00 UTC.</p>
-  <button className="secondary" onClick={shop}>В магазин · получено {paid.reduce((s,n)=>s+n,0)} из 35</button>
+  <p>Твои ходы во всех режимах идут в оба набора. Монеты начисляются автоматически. Обновление {weekly?'по понедельникам':'каждый день'} в 00:00 UTC.</p>
+  <button className="secondary" onClick={shop}>В магазин · получено {paid.reduce((s,n)=>s+n,0)} из {total}</button>
  </section>
 }

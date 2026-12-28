@@ -13,3 +13,14 @@ export const catalog:Item[]=[
  {id:'royal',category:'frame',name:'Корона',price:100},
 ];
 export const findItem=(id:unknown)=>catalog.find(item=>item.id===id);
+
+export const free:Item[]=[
+ {id:'default',name:'Стандарт',category:'skin',price:0},
+ {id:'classic',name:'Классика',category:'skin',price:0},
+ {id:'bright',name:'Яркие',category:'skin',price:0},
+ {id:'dark',name:'Тёмная',category:'theme',price:0},
+ {id:'light',name:'Светлая',category:'theme',price:0},
+ {id:'neon',name:'Неон',category:'theme',price:0},
+ {id:'space',name:'Космос',category:'theme',price:0},
+ {id:'none',name:'Без рамки',category:'frame',price:0}
+];

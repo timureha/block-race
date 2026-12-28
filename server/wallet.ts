@@ -1,7 +1,7 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {publicId} from './publicId.ts';
 import {catalog,findItem} from '../src/catalog.ts';
-import {utcDay,combine,earned,dailyGoals,type Progress} from '../src/quests.ts';
+import {utcDay,tracker,earned,dailyGoals,weeklyGoals,weekStart,ahead,type Tracker} from '../src/quests.ts';
 import {coins} from '../src/prices.ts';
 
 // Keep awards in the same SQLite transaction as the event that earned them.
@@ -31,6 +31,10 @@ if ARGV[4]~='' then
  local incoming=cjson.decode(ARGV[4])
  if prev~='' then
   local saved=cjson.decode(prev)
+  if saved.week and incoming.week and saved.week.day==incoming.week.day then
+   for i=1,3 do incoming.week.counts[i]=math.max(saved.week.counts[i],incoming.week.counts[i]) end
+   saved.week=incoming.week
+  end
   if saved.day==incoming.day then
    for i=1,3 do incoming.counts[i]=math.max(saved.counts[i],incoming.counts[i]) end
   elseif saved.day>incoming.day then incoming=saved end
@@ -73,10 +77,11 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
  db.exec('CREATE TABLE IF NOT EXISTS frames(profile TEXT PRIMARY KEY,frame TEXT)');
  db.exec('CREATE TABLE IF NOT EXISTS quest_progress(owner TEXT PRIMARY KEY, payload TEXT NOT NULL)');
  const readTasks=(id:string)=>db.prepare('SELECT payload FROM quest_progress WHERE owner=?').get(id)?.payload;
- function saveTasks(id:string,progress:Progress){
+ function saveTasks(id:string,progress:Tracker){
   const old=readTasks(id);
-  const merged=combine(progress.day,progress,old?JSON.parse(String(old)):null);
+  const merged=tracker(progress.day,progress,old?JSON.parse(String(old)):null);
   db.prepare('INSERT OR REPLACE INTO quest_progress VALUES(?,?)').run(id,JSON.stringify(merged));
+  earned(merged.week,true).forEach((amount,i)=>{if(amount)insert.run(id,'weekly:'+merged.week.day+':'+i,amount)});
   earned(merged).forEach((amount,i)=>{if(amount)insert.run(id,'quest:'+progress.day+':'+i,amount)});
  }
  async function frame(profile:string){
@@ -87,13 +92,13 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
  async function settle(id:string,spend='',price:number=coins.revive,equip=''){
   const day=utcDay();
   const current=readTasks(id);
-  const progress=combine(day,current?JSON.parse(String(current)):null);
+  const progress=tracker(day,current?JSON.parse(String(current)):null);
   if(remote){
    const rows=pending.all(id);
-   const result=await remote('EVAL',script,'1','br:coins:'+publicId(id),spend,String(price),equip,current?String(current):'',...rows.flatMap(row=>[String(row.event),String(row.amount)]));
+   const result=await remote('EVAL',script,'1','br:coins:'+publicId(id),spend,String(price),equip,current?JSON.stringify(progress):'',...rows.flatMap(row=>[String(row.event),String(row.amount)]));
    if(!Array.isArray(result)||!Number.isSafeInteger(result[0])||![0,1].includes(result[1]))throw Error('Wallet unavailable');
-   const tasks=combine(day,progress,result[4]?JSON.parse(result[4]):null);
-   if(tasks.counts.some((v,i)=>v>progress.counts[i]))saveTasks(id,tasks);
+   const tasks=tracker(day,progress,result[4]?JSON.parse(result[4]):null);
+   if(ahead(tasks,progress))saveTasks(id,tasks);
    for(const row of rows)mark.run(id,row.event);
    return {tasks,balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean)};
   }
@@ -125,7 +130,11 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
   }else if(action==='quests'){
    const day=utcDay(),counts=input.counts;
    if(input.day!==day||!Array.isArray(counts)||counts.length!==3||dailyGoals(day).some((g,i)=>!Number.isSafeInteger(counts[i])||counts[i]<0||counts[i]>g.goal))return {status:400,body:{}};
-   saveTasks(id,{day,counts});
+   const monday=weekStart(day);
+   const week=input.week as Partial<Tracker['week']>|undefined;
+   const weeklyCounts=week?.counts;
+   if(week!==undefined&&(week?.day!==monday||!Array.isArray(weeklyCounts)||weeklyCounts.length!==3||weeklyGoals(monday).some((g,i)=>!Number.isSafeInteger(weeklyCounts[i])||weeklyCounts[i]<0||weeklyCounts[i]>g.goal)))return {status:400,body:{}};
+   saveTasks(id,{day,counts,week:{day:monday,counts:week?.counts??[0,0,0]}});
   }else if(action!=='balance')return {status:400,body:{}};
   try{
    const body=await settle(id,spend,price,equip);

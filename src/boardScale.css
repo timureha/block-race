@@ -89,3 +89,21 @@ body .compact-app .game-nav .nav-button{flex:0 0 auto;min-width:36px;min-height:
 .outfits>small{display:block;color:var(--soft);margin-bottom:6px}
 @media(min-width:420px){.frame-picker{grid-template-columns:repeat(5,minmax(0,1fr))}.appearance .frame-picker button{font-size:11px}}
 @media(max-width:385px){.appearance .frame-picker button{font-size:11px}}
+.mobile-balance{display:none}
+.balance-popup{text-align:center}
+.balance-popup .gold-amount{font-size:24px;padding:8px 18px;font-variant-numeric:tabular-nums}
+.balance-popup .gold-amount svg{width:24px;height:24px}
+.balance-popup button{display:block;width:100%}
+@media(max-width:600px),(pointer:coarse) and (max-height:600px){
+ .training-record .coin-counter{display:none}
+ body .compact-app .game-nav .mode-nav-button span,body .compact-app .game-nav .online-button span{display:none}
+ .game-nav .mobile-balance{display:flex;position:relative;align-items:center;justify-content:flex-start;flex:0 1 auto;min-width:36px;height:36px;padding:0 8px;gap:5px;border:1px solid #e6b849;border-radius:10px;background:linear-gradient(145deg,#fff1ad,#ffd263);color:#542e04;font:inherit;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+ .mobile-balance svg,.mobile-balance strong{flex:none}
+ .mobile-balance[data-compact=true] strong{visibility:hidden}
+ .mobile-balance[data-compact=true] svg{position:relative;left:50%;transform:translateX(-50%)}
+}
+@media(max-width:375px){
+ body .compact-app .game-nav{gap:4px}
+ body .compact-app .game-nav .nav-button{padding:7px;min-width:34px}
+ .game-nav .mobile-balance{min-width:34px;padding-inline:7px}
+}

@@ -1,5 +1,5 @@
 function visibleBalance(){
- for(const el of document.querySelectorAll<HTMLElement>('.shop-heading .gold-amount,.wallet summary .gold-amount,.second-chance small .gold-amount,.coin-counter')){
+ for(const el of document.querySelectorAll<HTMLElement>('.balance-popup .gold-amount,.shop-heading .gold-amount,.wallet summary .gold-amount,.second-chance small .gold-amount,.coin-counter')){
   const r=el.getBoundingClientRect();
   if(!r.width||!r.height)continue;
   const front=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
@@ -32,9 +32,11 @@ export function flyCoins(amount:number,balance:number){
  const y=board?board.top+board.height*.56:innerHeight*.6;
  const label=document.createElement('strong');
  label.textContent='+'+amount.toLocaleString('ru')+' 🪙';
- label.style.left=Math.max(50,Math.min(innerWidth-50,tx))+'px';
+ label.style.left='0px';
  label.style.top=(ty>innerHeight*.65?rect.top-22:rect.bottom+22)+'px';
  layer.append(label);
+ const margin=label.offsetWidth/2+6;
+ label.style.left=Math.max(margin,Math.min(innerWidth-margin,tx))+'px';
  if(reduced)return;
  label.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0',offset:.22},{opacity:1,offset:.77},{opacity:0,translate:'0 -8px'}],{duration:1500,fill:'both'});
  const count=Math.min(12,amount,3+Math.ceil(Math.sqrt(amount)));

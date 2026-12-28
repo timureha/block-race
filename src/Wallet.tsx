@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Coins} from 'lucide-react';
 import type {Tracker} from './quests';
 import {coins} from './prices';
@@ -37,6 +37,23 @@ export function useWallet(id:string,profile:boolean,finished:boolean,day?:string
  return {balance,error,refresh,request,owned,frame};
 }
 
+export function MobileBalance({value,open}:{value:number|null;open:(compact:boolean)=>void}){
+ const button=useRef<HTMLButtonElement>(null);
+ const [compact,setCompact]=useState(false);
+ const amount=value?.toLocaleString('ru')??'…';
+ useLayoutEffect(()=>{
+  const el=button.current!;
+  const measure=()=>setCompact(el.clientWidth>0&&el.scrollWidth>el.clientWidth);
+  measure();
+  const observer=new ResizeObserver(measure);
+  observer.observe(el);
+  return ()=>observer.disconnect();
+ },[amount]);
+ return <button ref={button} className="mobile-balance coin-counter" aria-label={'Баланс монет · '+amount}
+  data-compact={compact} onClick={()=>open(compact||value===null)}>
+  <Coins size={18} aria-hidden="true"/><strong>{amount}</strong>
+ </button>
+}
 export function Gold({value}:{value:number|null}){
  return <span className="gold-amount"><Coins size={17} aria-hidden="true"/>{value?.toLocaleString('ru')??'…'}</span>
 }

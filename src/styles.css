@@ -100,7 +100,7 @@ html,body{touch-action:pan-x pan-y}
 .c3{background:transparent var(--block-yellow) center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
 .c4{background:transparent var(--block-blue) center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
 .c5{background:transparent var(--block-red) center/100% 100% no-repeat!important;box-shadow:none;border-radius:0}
-.cell.ghost.c1,.cell.ghost.c2,.cell.ghost.c3,.cell.ghost.c4,.cell.ghost.c5{background:transparent var(--block-outline2) center/100% 100% no-repeat!important;box-shadow:none;opacity:1;transform:none;filter:none}
+.cell.ghost.c1,.cell.ghost.c2,.cell.ghost.c3,.cell.ghost.c4,.cell.ghost.c5{background:transparent var(--block-outline2) center/100% 100% no-repeat!important;box-shadow:none;opacity:1;transform:none;filter:var(--preview-filter,none)}
 .cell.line-preview{border-radius:10%}
 .spark.c1{background:#70ff63!important}.spark.c2{background:#b483ff!important}.spark.c3{background:#ffcf77!important}.spark.c4{background:#70f7f3!important}.spark.c5{background:#ff747a!important}
 .hint-mode-banner{display:flex;justify-content:center;align-items:center;gap:8px;min-height:22px;margin:-3px 0 3px;padding:2px 7px;border:1px solid #b98aff;border-radius:8px;background:#472378;color:#fff;font-size:10px;line-height:1.2;text-align:center}
@@ -222,14 +222,14 @@ html,body{touch-action:pan-x pan-y}
 .theme-picker button[aria-pressed=true]{border-color:var(--lime);font-weight:800}
 body[data-theme=neon]{--bg:#060b19;--panel:#13132c;--line:#463978;--lime:#58ffe0;--tile:#22234a;--surface:#101329;background:radial-gradient(ellipse at 50% 30%,#272050,transparent 72%),var(--bg)}
 body[data-theme=space]{--bg:#0e1028;--panel:#24203f;--line:#53467d;--lime:#dabaff;--tile:#352e57;--surface:#161431;background:radial-gradient(1px 1px at 15px 28px,#fff9,transparent) 0 0/63px 89px,radial-gradient(1.5px 1.5px at 45px 70px,#bbe8ff,transparent) 0 0/137px 121px,radial-gradient(ellipse at 8% 30%,#4f2a76,transparent 60%),radial-gradient(ellipse at 96% 80%,#183971,transparent 55%),var(--bg)}
-body[data-theme=light]{--bg:#eff4f6;--panel:#fff;--line:#c3d4d7;--lime:#006b56;--tile:#dce7eb;--surface:#fff;--muted:#526469;color:#142e38;background:linear-gradient(#ecf7f5,#f5f6fb);color-scheme:light}
+body[data-theme=light]{--bg:#dde7eb;--panel:#eef3f5;--line:#afc3ca;--lime:#006b56;--tile:#dce7eb;--surface:#fff;--muted:#526469;color:#142e38;background:linear-gradient(#d9e8e5,#e2e6ef);color-scheme:light}
 
 /* The PNGs already contain shaped corners and transparent padding. */
 .shape i,.skin-picker i,.drag-piece i,.partner-drag-piece i,.bot-mini-board .bot-drag-piece i,
 .bot-board i:not(.c0),.review-board i:not(.c0){border-radius:0;outline:none}
 .review-board i.latest{outline:2px solid white;outline-offset:-2px;border-radius:10%}
 body{--ink:#f2f4ee;--soft:#bfcbba;--surface:#161d17;--tile:#303a2e;--hover:#303c29;--accent-ink:#17220d;--warn:#ffd497;--danger:#ffabab;--shade:#070c09b8}
-body[data-theme=light]{--surface:#eff5f6;--tile:#dce7eb;--ink:#152e3a;--soft:#435d69;--hover:#d9ede9;--accent-ink:#fff;--warn:#804200;--danger:#af2430;--shade:#16323d65}
+body[data-theme=light]{--surface:#e0e9ed;--tile:#c8d7de;--ink:#152e3a;--soft:#435d69;--hover:#d9ede9;--accent-ink:#fff;--warn:#804200;--danger:#af2430;--shade:#16323d65}
 body[data-theme=neon]{--panel:#181632;--surface:#100f26;--tile:#25214b;--hover:#30245a;--ink:#faf7ff;--muted:#c0b9e8;--soft:#d1c9f6;--shade:#08051cd9}
 body[data-theme=space]{--panel:#242040;--surface:#171633;--tile:#352e57;--hover:#403068;--ink:#f7f5ff;--muted:#c6c2e8;--soft:#dad6f9;--shade:#0b0b23c9}
 body{color:var(--ink)}
@@ -326,3 +326,14 @@ body .modal :is(.mode-grid>button,.profile-numbers>div,.stats-grid>div,.bot-leve
 body .brand-icon,body :is(.modal,.chat-panel,.board-overlay,.recovery-card) :is(.primary,.chat-send,.review-controls button:nth-child(2),.history-title button[aria-pressed=true]) {
  background-image:var(--sheen);
 }
+
+body{--held-slot:#293923;--preview-filter:hue-rotate(-18deg)}
+body[data-theme=light]{--held-slot:#c4dfdb;--preview-filter:hue-rotate(27deg) brightness(1.35) saturate(.8)}
+body[data-theme=neon]{--held-slot:#12363e;--preview-filter:hue-rotate(40deg) saturate(1.3)}
+body[data-theme=space]{--held-slot:#392e5b;--preview-filter:hue-rotate(126deg) brightness(1.22)}
+body .piece-slot:is(.dragging,.partner-held){
+ background-color:var(--held-slot);
+ border-color:var(--lime);
+ box-shadow:inset 0 0 0 1px var(--line);
+}
+body .piece-slot.dragging .shape{opacity:.32}

@@ -75,3 +75,17 @@ body .compact-app .game-nav .nav-button{flex:0 0 auto;min-width:36px;min-height:
  .appearance .skin-picker button{padding-top:15px}
 }
 .compact-app .toast{pointer-events:none;width:max-content;max-width:90vw;text-align:center;padding:11px 16px}
+.frame-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.appearance .frame-picker button{position:relative;padding:14px 0 7px;display:grid;justify-items:center;gap:8px;align-content:center;min-height:84px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:12px}
+.appearance .frame-picker button[aria-pressed=true]{background:var(--hover);box-shadow:inset 0 0 0 1.5px var(--lime);border-color:transparent;font-weight:800}
+.frame-picker .portrait{font-size:15px}
+.appearance .frame-picker button .item-mark{top:3px;right:3px;width:12px;height:12px}
+.appearance button:disabled{cursor:wait}
+.outfits .wear,.outfits .secondary{display:flex;align-items:center;gap:10px;justify-content:center}
+.outfits .wear{border:0;flex:1;background:transparent;color:var(--ink);font-size:13px;text-align:left;justify-content:flex-start;padding:12px 4px;line-height:1.45}
+.outfits .wear[aria-pressed=true]{color:var(--lime);font-weight:800}
+.outfits .portrait{font-size:13px}
+.outfits .secondary{margin-top:10px}
+.outfits>small{display:block;color:var(--soft);margin-bottom:6px}
+@media(min-width:420px){.frame-picker{grid-template-columns:repeat(5,minmax(0,1fr))}.appearance .frame-picker button{font-size:11px}}
+@media(max-width:385px){.appearance .frame-picker button{font-size:11px}}

@@ -17,10 +17,11 @@ function texture(style:string,[,light,base,dark]:string[]){
  <path fill="#fff" d="M17 8 19 15 26 17 19 19 17 26 15 19 8 17 15 15Z"/>`
  :style==='arcade'?`
  <path fill="${dark}" d="M8 0H56V8H64V56H56V64H8V56H0V8H8Z"/>
- <path fill="${light}" d="M8 4H52V8H56V48H48V56H8V52H4V12H8Z"/>
- <path fill="${base}" d="M12 12H56V48H48V56H12Z"/>
- <path fill="#fff" opacity=".8" d="M12 12H28V20H20V28H12Z"/>
- <path fill="${dark}" opacity=".4" d="M36 44H44V36H52V52H36Z"/>`
+ <path fill="${light}" d="M12 4H52V12H60V52H52V60H12V52H4V12H12Z"/>
+ <path fill="${base}" d="M12 12H60V52H52V60H12Z"/>
+ <path fill="${dark}" opacity=".36" d="M52 12H60V52H52V60H12V52H52Z"/>
+ <path fill="#fff" opacity=".8" d="M16 16H32V24H24V32H16Z"/>
+ <path fill="${dark}" opacity=".4" d="M32 40H40V32H48V48H32Z"/>`
  :`<rect width="64" height="64" rx="17" fill="${dark}"/>
  <rect x="2" y="2" width="60" height="56" rx="16" fill="url(#g)"/>
  <rect x="7" y="6" width="50" height="26" rx="13" fill="#fff" opacity=".22"/>

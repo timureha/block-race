@@ -43,7 +43,7 @@ body[data-theme=ember],.scene[data-scene=ember]{--bg:#201617;--surface:#311d1c;-
 body :is(.avatar,.portrait)[data-frame]:not([data-frame=none]){position:relative;overflow:visible;border:3px solid transparent;background:linear-gradient(var(--panel),var(--surface)) padding-box,var(--rim) border-box;box-shadow:0 0 10px color-mix(in srgb,var(--gem) 38%,transparent)}
 body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
 :is(.avatar,.portrait)[data-frame]:not([data-frame=none])::after{content:var(--jewel);position:absolute;bottom:-.55em;right:-.26em;font-size:.88em;color:var(--gem);text-shadow:0 1px 3px #111,0 0 3px #111;line-height:1}
-:is(.avatar,.portrait)[data-frame=royal]::after{bottom:auto;top:-.82em;right:50%;transform:translateX(50%)}
+:is(.avatar,.portrait)[data-frame=royal]:not([data-frame=none])::after{bottom:auto;top:-.82em;right:50%;transform:translateX(50%)}
 @media(max-width:370px){.shop-grid{gap:6px}.shop-item{font-size:13px}.shop .shop-heading h2{font-size:18px}.shop .gold-amount{font-size:12px}}
 .training-record .coin-counter{position:relative;border:0;border-radius:10px;background:#ffe392;color:#573500;font:inherit;font-weight:800;line-height:14px;padding:0 5px;margin-left:5px;white-space:nowrap;cursor:pointer}
 .training-record .coin-counter::before{content:"";position:absolute;inset:-6px -4px}

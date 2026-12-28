@@ -337,3 +337,7 @@ body .piece-slot:is(.dragging,.partner-held){
  box-shadow:inset 0 0 0 1px var(--line);
 }
 body .piece-slot.dragging .shape{opacity:.32}
+
+.history-summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.modal input[type=search]+.match-history{margin-top:10px}
+body .player-card .friend-action[aria-pressed=true]{color:var(--lime);border-color:var(--lime);background:var(--hover)}

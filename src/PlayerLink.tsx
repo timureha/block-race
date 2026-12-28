@@ -1,6 +1,7 @@
+import {useFriends,toggleFriend} from './friends';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {UserRound,X} from 'lucide-react';
+import {UserRound,X,Star} from 'lucide-react';
 import {Rank} from './Rank';
 import {badges} from './Progress';
 
@@ -36,6 +37,8 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
    .catch(()=>{if(!controller.signal.aborted)setError('Не удалось открыть профиль')});
   return()=>controller.abort();
  },[viewer,player.publicId,attempt]);
+ const friends=useFriends();
+ const saved=Object.hasOwn(friends,player.publicId);
  const versus=data?.versus;
  const earned=badges.filter((_,i)=>data&&data.badges&(1<<i));
  return <dialog className="modal player-card" aria-label="Профиль игрока" ref={dialog} onCancel={close} onClick={e=>{
@@ -54,6 +57,9 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
     <div><b>{data.wins+data.losses+data.draws}</b>Рейтинговых игр</div>
    </div>
    <p>На рейтинг · {data.wins} побед · {data.losses} поражений · {data.draws} ничьих</p>
+   {versus&&<button type="button" className="secondary friend-action" aria-pressed={saved} onClick={()=>toggleFriend({friendId:player.publicId,name:data.name})}>
+    <Star size={16} fill={saved?'currentColor':'none'}/>{saved?'Убрать из друзей':'Добавить в друзья'}
+   </button>}
    {versus&&<section className="versus-score"><b>Ваши дуэли</b>{versus.matches?<p>Твои победы — {versus.wins} · Поражения — {versus.losses} · Ничьи — {versus.draws}</p>:<p>Вы ещё не играли друг против друга.</p>}</section>}
    <h3>Достижения · {earned.length} / {badges.length}</h3>
    <div className="public-badges">{earned.map(([name,task])=><span key={name} title={task}>★ {name}</span>)}</div>

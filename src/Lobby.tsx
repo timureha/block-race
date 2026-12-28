@@ -1,3 +1,4 @@
+import {useFriends,toggleFriend,refreshNames} from './friends';
 import {PlayerLink} from './PlayerLink';
 import {useEffect,useRef,useState} from 'react';
 import {Modifiers,initialMods,modName} from './Modifiers';
@@ -38,20 +39,8 @@ export function Lobby(props:Props){
  const canInvite=!state.quickMatch&&(props.available||!!props.inviteRoom);
  const blocked=(playerId:string)=>!!outgoing&&!props.inviteRoom?.race&&!props.inviteRoom?.teamBattle&&!props.inviteRoom?.coop||pending.some(i=>i.direction==='outgoing'&&i.recipient===playerId);
  const [friendsOnly,setFriendsOnly]=useState(false);
- const [friends,setFriends]=useState<Record<string,string>>(()=>{
-  try{return JSON.parse(localStorage.getItem('block-friends-v1')||'{}')??{}}catch{return {}}
- });
- useEffect(()=>{
-  const renamed=state.players.filter(p=>Object.hasOwn(friends,p.friendId)&&friends[p.friendId]!==p.name);
-  if(renamed.length)setFriends(old=>({...old,...Object.fromEntries(renamed.map(p=>[p.friendId,p.name]))}));
-  else try{localStorage.setItem('block-friends-v1',JSON.stringify(friends))}catch{}
- },[friends,state.players]);
- function toggleFriend(p:Player){
-  const next={...friends};
-  if(Object.hasOwn(next,p.friendId))delete next[p.friendId];
-  else next[p.friendId]=p.name;
-  setFriends(next);
- }
+ const friends=useFriends();
+ useEffect(()=>refreshNames(state.players),[state.players]);
  const online=new Map(state.players.map(p=>[p.friendId,p]));
  const list=friendsOnly?Object.entries(friends).map(([friendId,name])=>online.get(friendId)??{id:'',friendId,name,available:false}):state.players;
  const players=list.filter(p=>p.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a,b)=>Number(b.available)-Number(a.available)||Number(!!b.id)-Number(!!a.id)||a.name.localeCompare(b.name));

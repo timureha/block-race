@@ -4,7 +4,7 @@ import {useSocial,friendship,activities} from './friends';
 import {PlayerLink} from './PlayerLink';
 import {enabled,inbox,read,write} from './notifications';
 
-import {all,labels,preferences,registration,remote,syncPush,type Category} from './push';
+import {all,labels,preferences,registration,remote,durable,testPush,syncPush,type Category} from './push';
 
 type Install=Event&{prompt:()=>Promise<void>};
 let install:Install|null=null;
@@ -45,13 +45,23 @@ export function Inbox({id,daily}:{id:string;daily:()=>void}){
  const {contacts}=useSocial();
  const [on,setOn]=useState(enabled),[message,setMessage]=useState('');
  const [types,setTypes]=useState(preferences),[busy,setBusy]=useState(false);
+ const [testing,setTesting]=useState(false);
  const [,refresh]=useState(0);
  useEffect(()=>{
   const update=()=>refresh(n=>n+1);
   window.addEventListener('inbox-update',update);
+  window.addEventListener('push-status',update);
   window.addEventListener('install-ready',update);
-  return()=>{window.removeEventListener('inbox-update',update);window.removeEventListener('install-ready',update)};
+  return()=>{window.removeEventListener('push-status',update);window.removeEventListener('inbox-update',update);window.removeEventListener('install-ready',update)};
  },[]);
+ async function test(){
+  setTesting(true);setBusy(true);setMessage('');
+  try{
+   const shown=await testPush(id);
+   setMessage(shown?'Браузер подтвердил показ уведомления на этом устройстве.':'Сервис принял уведомление. Если оно не появилось, проверь разрешения и режим «Не беспокоить».');
+  }catch(e){setMessage((e as Error).message||'Проверка недоступна. Попробуй позже.')}
+  finally{setTesting(false);setBusy(false)}
+ }
  async function save(next:Category[]){
   setBusy(true);setMessage('');
   try{
@@ -74,7 +84,11 @@ export function Inbox({id,daily}:{id:string;daily:()=>void}){
  const items=inbox(id),requests=contacts.filter(c=>c.received&&!c.sent);
  return <><h2>Уведомления</h2>
   <button className="secondary" disabled={busy} onClick={toggle}>{on?'Выключить уведомления браузера':'Включить уведомления браузера'}</button>
-  <p role="status">{busy?'Обновляем подписку…':message||(on&&remote?'Уведомления работают и при закрытой вкладке.':'Разреши уведомления, чтобы получать приглашения вне игры.')}</p>
+  <p role="status">{testing?'Отправляем пробное уведомление…':busy?'Обновляем подписку…':message||(on?remote?'Уведомления подключены.':'Фоновые уведомления пока не подключены.':'Разреши уведомления, чтобы получать приглашения вне игры.')}</p>
+  {on&&remote&&<div className="push-check">
+   <small>{durable?'Подписка сохраняется после перезапуска сервера.':'Подписка временная. После перезапуска сервера снова открой игру.'}</small>
+   <button type="button" className="text-button" disabled={busy} onClick={test}>Проверить доставку</button>
+  </div>}
   {on&&<details className="social-list"><summary>Какие уведомления получать</summary>
    <div className="push-types">{all.map(t=><label key={t}><input type="checkbox" disabled={busy} checked={types.includes(t)} onChange={()=>save(types.includes(t)?types.filter(v=>v!==t):[...types,t])}/>{labels[t]}</label>)}</div>
    {!remote&&<button disabled={busy} onClick={()=>save(types)}>Подключить заново</button>}

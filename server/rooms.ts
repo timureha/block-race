@@ -273,7 +273,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
     const base=profile(id,input.name);
     if(input.details!==true)return {status:200,body:base};
     const rankedWins=streak(id,true).wins.length;
-    return {status:200,body:{...base,rankedWins,onlineRun:streak(id),nextPrize:rankedPrize(rankedWins)}};
+    return {status:200,body:{...base,publicId:publicId(id),rankedWins,onlineRun:streak(id),nextPrize:rankedPrize(rankedWins)}};
    }
    if(input.action==='recover'){
     for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=? ORDER BY created DESC').all(now()-86400000) as {code:string;data:string}[]){

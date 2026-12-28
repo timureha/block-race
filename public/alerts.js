@@ -6,6 +6,10 @@ self.addEventListener('push',event=>{
  if(Date.now()>until)return;
  event.waitUntil(self.registration.showNotification('Block Race',{
   body:text,tag,icon:'/icon-192.png',data:{type,until},renotify:false
+ }).then(async()=>{
+  if(type!=='test')return;
+  const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const tab of tabs)tab.postMessage({delivered:tag});
  }));
 });
 self.addEventListener('notificationclick',event=>{

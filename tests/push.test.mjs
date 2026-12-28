@@ -71,3 +71,34 @@ test('daily reminders survive a remote restart and skip completed attempts and d
  await restored.daily(new Date('2099-03-21T11:10:00Z'));assert.equal(events.length,1);
  db.close();
 });
+test('delivery check targets only the registered device and limits repeated sends',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const events=[];
+ const push=await makePush(db,async(s,body)=>events.push([s.endpoint,JSON.parse(body)]));
+ const check=id=>push.api(id,{action:'test',sub});
+ assert.equal((await check(a)).status,404);
+ await push.api(a,{action:'save',sub,types:[]});
+ await push.api(a,{action:'save',sub:{...sub,endpoint:sub.endpoint+'2'},types:['invite']});
+ assert.equal((await check(b)).status,403);
+ const result=await check(a);
+ assert.equal(result.status,200);
+ assert.equal((await check(a)).status,429);
+ assert.equal(events.length,1);
+ assert.equal(events[0][0],sub.endpoint);
+ assert.equal(events[0][1].type,'test');
+ assert.equal(result.body.tag,events[0][1].tag);
+ db.close();
+});
+test('share link identifies a public profile without authorizing the viewer or adding a friend',()=>{
+ const db=new DatabaseSync(':memory:');
+ const rooms=createRoomService(db);
+ const profile=rooms('POST',a,{action:'profile',details:true,name:'Алиса'}).body;
+ assert.equal(profile.publicId,publicId(a));
+ assert.ok(!JSON.stringify(profile).includes(a));
+ const view=rooms('POST',b,{action:'public-profile',publicId:profile.publicId});
+ assert.equal(view.body.name,'Алиса');
+ assert.equal(view.body.friends.length,0);
+ assert.equal(rooms('POST',b,{action:'social'}).body.contacts.length,0);
+ assert.ok(!JSON.stringify(view).includes(a));
+ db.close();
+});

@@ -356,3 +356,12 @@ body .modal .mode-grid .mode-count{font-size:11px;margin-top:auto;color:var(--li
 .push-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;padding:8px 0}
 .push-types label{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;min-height:36px;cursor:pointer}
 .push-types label input[type=checkbox]{appearance:auto;width:18px;height:18px;flex:none;margin:0;padding:0;accent-color:var(--accent,#86c842)}
+
+.share-profile{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:6px;align-items:center;margin:10px 0}
+.share-profile button.secondary{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.2;white-space:normal;min-height:40px}
+.share-profile .icon{width:40px;height:40px}
+.share-profile input,.share-profile small{grid-column:1/-1}
+.share-profile input{user-select:text!important;-webkit-user-select:text!important}
+.push-check{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:var(--surface);padding:10px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
+.push-check small{flex:1 1 165px;line-height:1.35;text-align:left}
+.push-check .text-button{width:auto;min-height:34px}

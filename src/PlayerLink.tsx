@@ -1,7 +1,7 @@
 import {useSocial,friendship,activities} from './friends';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {UserRound,X,Star} from 'lucide-react';
+import {UserRound,X,Star,Share2,Copy} from 'lucide-react';
 import {Rank} from './Rank';
 import {badges} from './Progress';
 
@@ -9,6 +9,35 @@ export type Participant={name:string;publicId:string};
 type Profile={friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;onlineWins:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
+
+export function SharedProfile({viewer,countdown}:{viewer:string;countdown:number}){
+ const [key,setKey]=useState(()=>/^#player=([a-f0-9]{64})$/.exec(location.hash)?.[1]);
+ useEffect(()=>{
+  if(!key)return;
+  if(location.hash==='#player='+key)history.replaceState(null,'',location.pathname+location.search);
+  if(countdown>0&&countdown<=5)setKey(undefined);
+ },[key,countdown]);
+ return key?createPortal(<PlayerCard viewer={viewer} player={{name:'Профиль игрока',publicId:key}} close={()=>setKey(undefined)}/>,document.body):null;
+}
+
+export function ShareProfile({publicId}:{publicId?:string}){
+ const [status,setStatus]=useState('');
+ if(!publicId||!/^[a-f0-9]{64}$/.test(publicId))return null;
+ const url=location.origin+'/#player='+publicId;
+ async function share(copy:boolean){
+  setStatus('');
+  try{
+   if(!copy&&navigator.share){await navigator.share({title:'Мой профиль в Block Race',url});return}
+   await navigator.clipboard.writeText(url);
+   setStatus('Ссылка скопирована');
+  }catch(e){if((e as Error).name!=='AbortError')setStatus(url)}
+ }
+ return <div className="share-profile">
+  <button className="secondary" onClick={()=>share(false)}><Share2 size={16}/>Поделиться профилем</button>
+  <button className="icon" aria-label="Скопировать ссылку на профиль" title="Скопировать ссылку" onClick={()=>share(true)}><Copy size={17}/></button>
+  {status===url?<input readOnly aria-label="Ссылка на профиль" value={url} onFocus={e=>e.target.select()}/>:status&&<small role="status">{status}</small>}
+ </div>
+}
 
 export function PlayerLink({viewer,player}:{viewer:string;player:Participant}){
  const [open,setOpen]=useState(false);
@@ -33,7 +62,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
   fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+viewer},
    body:JSON.stringify({action:'public-profile',publicId:player.publicId}),
    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])})
-   .then(async r=>{const d=await r.json();if(!r.ok)throw Error();setData(d)})
+   .then(async r=>{const d=await r.json();if(r.status===404){setError('Профиль недоступен. Попроси игрока снова открыть игру.');return}if(!r.ok)throw Error();setData(d)})
    .catch(()=>{if(!controller.signal.aborted)setError('Не удалось открыть профиль')});
   return()=>controller.abort();
  },[viewer,player.publicId,attempt]);

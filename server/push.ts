@@ -48,7 +48,7 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
  }
  const vapidDetails={subject:'https://block-race-5mwu.onrender.com/',...keys};
  const has=(id:string,type:Category)=>[...devices.values()].some(d=>d.owner===publicId(id)&&d.types.includes(type));
- async function sendOne(key:string,d:Device,type:Category,text:string,tag:string,ttl:number){
+ async function sendOne(key:string,d:Device,type:Category|'test',text:string,tag:string,ttl:number){
   try{
    await deliver(d.sub,JSON.stringify({type,text,tag,until:Date.now()+ttl*1000}),{vapidDetails,TTL:ttl,timeout:8000,urgency:type==='daily'?'normal':'high'});
    return true;
@@ -79,6 +79,7 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
    }
   }finally{busy=false}
  }
+ const lastTest=new Map<string,number>();
  async function api(id:string,input:Record<string,unknown>){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};
   if(input.action==='key')return {status:200,body:{key:keys!.publicKey,durable}};
@@ -86,6 +87,15 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
   if(!validSubscription(sub))return {status:400,body:{}};
   const key=hash(sub.endpoint),owner=publicId(id),old=devices.get(key);
   if(old&&old.owner!==owner)return {status:403,body:{}};
+  if(input.action==='test'){
+   if(!old)return {status:404,body:{}};
+   const now=Date.now();
+   if(now-(lastTest.get(key)??0)<30000)return {status:429,body:{}};
+   lastTest.set(key,now);
+   setTimeout(()=>lastTest.delete(key),30000).unref();
+   const sent=await sendOne(key,old,'test','Проверка пройдена. Это устройство получает уведомления.','test-'+now,60);
+   return {status:sent?200:502,body:{ok:sent,tag:'test-'+now}};
+  }
   if(input.action==='remove'){
    if(old){await write(key);devices.delete(key)}
   }else if(input.action==='save'&&Array.isArray(input.types)){

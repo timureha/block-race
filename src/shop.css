@@ -48,3 +48,7 @@ body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
 .training-record .coin-counter{position:relative;border:0;border-radius:10px;background:#ffe392;color:#573500;font:inherit;font-weight:800;line-height:14px;padding:0 5px;margin-left:5px;white-space:nowrap;cursor:pointer}
 .training-record .coin-counter::before{content:"";position:absolute;inset:-6px -4px}
 @media(max-width:380px){.compact-app .training-goal .training-record{white-space:normal;text-align:right}}
+
+[data-frame=summit]{--rim:repeating-conic-gradient(#fff8bc 0deg,#ffab60 18deg,#a4326a 30deg,#ffdb88 45deg);--jewel:'▲';--gem:#ffdb88}
+[data-frame=tide]{--rim:conic-gradient(#82fff1,#2072ea,#ab7cff,#56ffdb,#1350ce,#82fff1);--jewel:'≋';--gem:#73ffea}
+[data-skin=nova],[data-skin=circuit]{--block-corner:15.625%}

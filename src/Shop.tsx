@@ -1,5 +1,6 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
+import {badges} from './badges';
 import {catalog,free,findItem,type Category,type Item} from './catalog';
 import {Gold,type useWallet} from './Wallet';
 import './shopArt';
@@ -27,7 +28,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
  const [preview,select]=useState<Item|null>(selected??null);
  const [busy,setBusy]=useState(false),[message,report]=useState('');
  const current=useRef({theme:document.body.dataset.theme??defaults.theme,skin:document.body.dataset.skin??defaults.skin});
- const owns=(i:Item)=>!i.price||wallet.owned.includes(i.id);
+ const owns=(i:Item)=>(!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
  const active=(i:Item)=>i.id===(i.category==='frame'?wallet.frame:current.current[i.category]);
  const items=tab==='mine'?[...catalog.filter(owns),...free]:catalog.filter(i=>i.category===tab);
  const owned=preview&&owns(preview);
@@ -43,7 +44,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
   return()=>{document.body.dataset[category]=current.current[category]};
  },[preview]);
  async function apply(item:Item){
-  if(busy)return;
+  if(busy||item.badge!==undefined&&!owns(item))return;
   report('');setBusy(true);
   try{
    if(!owns(item)||item.category==='frame'){
@@ -70,17 +71,18 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
    <div className="shop-art"><Sample item={preview} name={name}/></div>
    <h3>{preview.name}</h3>
    <p>{preview.category==='frame'?'Рамку увидят другие игроки в твоём профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на твоём поле.'}</p>
-   {!owned&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
-   <button className="primary" disabled={busy||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>
-    {busy?'Сохраняем…':owned?active(preview)?'Уже выбрано':'Применить':<>Купить и применить <Gold value={preview.price}/></>}
+   {preview.badge!==undefined&&<p>Награда за «{badges[preview.badge][0]}» · {badges[preview.badge][1]}</p>}
+   {!owned&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
+   <button className="primary" disabled={busy||(!owned&&preview.badge!==undefined)||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>
+    {busy?'Сохраняем…':owned?active(preview)?'Уже выбрано':'Применить':preview.badge!==undefined?'Только за достижение':<>Купить и применить <Gold value={preview.price}/></>}
    </button>
    <button className="text-button" disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
   </div>:<>
-   <p>{tab==='mine'?'Куплено '+wallet.owned.length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
+   <p>{tab==='mine'?'Открыто '+wallet.owned.length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
    <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{select(item);report('')}}>
     <span className="shop-art"><Sample item={item} name={name}/></span>
     <b>{item.name}</b>
-    {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:<Gold value={item.price}/>}
+    {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:item.badge!==undefined?<small>★ За достижение</small>:<Gold value={item.price}/>}
    </button>)}</div>
   </>}
  </div>

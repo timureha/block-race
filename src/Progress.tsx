@@ -4,8 +4,13 @@ import {notify} from './notifications';
 import {rankedCoins,rankedMilestones} from './streaks';
 import type {Placement} from './game';
 
+import {rewards} from './catalog';
 import {badges} from './badges';
 export {badges};
+function rewardName(index:number){
+ const item=rewards.find(r=>r.badge===index);
+ return item?(item.category==='frame'?'Рамка':'Скин')+' «'+item.name+'»':'';
+}
 
 
 
@@ -21,7 +26,7 @@ export function useProgress(id:string,record:number,rating:{rankedWins:number}|n
   for(const {index,wins} of rankedMilestones)done[index]=ranked>=wins;
   const next=badges.map((_,i)=>previous[i]||(done[i]?Date.now():0));
   if(next.some((date,i)=>date&&!previous[i]))onEarn();
-  next.forEach((date,i)=>{if(date&&!previous[i])notify(id,'badge-'+i,'Получено достижение «'+badges[i][0]+'» · +'+coins.badge+' монет')});
+  next.forEach((date,i)=>{if(date&&!previous[i])notify(id,'badge-'+i,'Получено достижение «'+badges[i][0]+'» · +'+coins.badge+' монет'+(rewardName(i)?' · '+rewardName(i):''))});
   setEarned(next);
   if(next.some((t,i)=>t&&!previous[i]))try{localStorage.setItem(key,JSON.stringify(next))}catch{}
  },[id,record,effect,ranked,hardWin]);
@@ -60,7 +65,7 @@ export function Progress({earned,record,ranked,prize}:{earned:number[];record:nu
   </div>
   <details className="badge-list"><summary>Достижения · {earned.filter(Boolean).length} / {badges.length}</summary>
    {badges.map(([title,task],i)=><div key={title} className={earned[i]?'unlocked':''}>
-    <b>{earned[i]?'★':'☆'} {title}</b><small>{task}{earned[i]?' · '+new Date(earned[i]).toLocaleDateString('ru'):''}</small>
+    <b>{earned[i]?'★':'☆'} {title}</b><small>{task}{rewardName(i)&&' · '+rewardName(i)}{earned[i]?' · '+new Date(earned[i]).toLocaleDateString('ru'):''}</small>
    </div>)}
   </details>
  </>

@@ -94,7 +94,7 @@ test('shop prices are authoritative, purchases permanent and scoped to their own
  assert.equal((await buy('laurel')).status,409);
  const restored=createWallet(db);
  const data=(await restored.api(a,{action:'balance'})).body;
- assert.deepEqual(data.owned,['jelly','lagoon','royal']);
+ assert.deepEqual(data.owned,['jelly','lagoon','royal','nova','circuit','summit','tide']);
  assert.equal(data.frame,'royal');
  const key=rooms('POST',a,{action:'profile',details:true}).body.publicId;
  assert.equal(await restored.frame(key),'royal');
@@ -184,4 +184,21 @@ test('weekly rewards persist across sync retries and old clients and reject inva
  assert.deepEqual((await post(undefined)).body.tasks.week.counts,goals);
  assert.equal(await balance(a,createWallet(db)),185);
  assert.equal(await balance(b,w),0);
+});
+
+test('exclusive items follow existing achievements and cannot be purchased',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const rooms=createRoomService(db);
+ rooms('POST',a,{action:'sync-progress',badges:17,endlessBest:5000});
+ const wallet=createWallet(db);
+ const read=async()=> (await wallet.api(a,{action:'balance'})).body;
+ const before=await read();
+ assert.deepEqual(before.owned,['nova','summit']);
+ for(const item of ['nova','circuit','summit','tide']){
+  assert.equal((await wallet.api(a,{action:'buy',item})).status,400);
+ }
+ assert.equal((await wallet.api(a,{action:'frame',item:'tide'})).status,409);
+ assert.equal((await wallet.api(a,{action:'frame',item:'summit'})).status,200);
+ assert.equal((await read()).frame,'summit');
+ assert.equal((await read()).balance,before.balance);
 });

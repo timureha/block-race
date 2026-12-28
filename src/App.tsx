@@ -1,3 +1,4 @@
+import {vibrate} from './Haptics';
 import {flyCoins} from './coinFlight';
 import {TeamOverview,TeamWatch} from './TeamOverview';
 import {Account} from './Account';
@@ -428,7 +429,7 @@ export default function Home(){
    if(!started)setStarted(began);
    if(endless)persistRun(animation.game.over?null:{game:animation.game,seed,started:began});
    setLocal(animation.game);if(soloFinished(animation.game,activeMode,goal))setEnded(Date.now());}
-  setEffect({...animation,key:performance.now()});audio.current?.play(animation.cleared.length?'clear':'place',animation.game.streak);setSelected(null);setHover(null);
+  setEffect({...animation,key:performance.now()});audio.current?.play(animation.cleared.length?'clear':'place',animation.game.streak);vibrate(animation.allClear?[30,35,55]:animation.cleared.length?[15,25,20]:10);setSelected(null);setHover(null);
  }
 
  const {publish:publishPointer,remote:partnerPointer}=usePartnerPointer({id,code,coop:!!room?.coop,canSend:!!room?.coop&&enabled,canWatch:!!room?.coop&&!room.myTurn&&!finished&&!!room.start&&countdown===0,round:room?.round??1,revision:room?.revision??0});

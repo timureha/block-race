@@ -1,6 +1,6 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {publicId} from './publicId.ts';
-import {catalog,findItem} from '../src/catalog.ts';
+import {catalog,findItem,rewards} from '../src/catalog.ts';
 import {utcDay,tracker,earned,dailyGoals,weeklyGoals,weekStart,ahead,type Tracker} from '../src/quests.ts';
 import {coins} from '../src/prices.ts';
 
@@ -60,13 +60,16 @@ if spend~='' and redis.call('HEXISTS',k,spend)==0 then
  end
 end
 if #ARGV>4 or spend~='' then redis.call('HSET',k,'balance',balance) end
+local rewards=''
+local earnedFrame=false
+${rewards.map(i=>"if redis.call('HEXISTS',k,'badge:"+i.badge+"')==1 then rewards=rewards..',"+i.id+"'"+(i.category==='frame'?" if equip=='"+i.id+"' then earnedFrame=true end":"")+" end").join('\n')}
 if equip~='' and ok==1 then
- if equip=='none' or redis.call('HEXISTS',k,'shop:'..equip)==1 then
+ if equip=='none' or earnedFrame or redis.call('HEXISTS',k,'shop:'..equip)==1 then
   redis.call('HSET',k,'frame',equip)
  else ok=0 end
 end
 local items=redis.call('HMGET',k,'frame','owned')
-return {balance,ok,items[1] or 'none',items[2] or '',prev}`;
+return {balance,ok,items[1] or 'none',(items[2] or '')..rewards,prev}`;
 
 type Redis=(...args:string[])=>Promise<any>;
 export function createWallet(db:DatabaseSync,remote?:Redis){
@@ -108,11 +111,12 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
    if(balance<price)return {balance,ok:false};
    insert.run(id,spend,-price);balance-=price;
   }
+  const unlocked=(i:typeof catalog[number])=>exists.get(id,i.badge===undefined?'shop:'+i.id:'badge:'+i.badge);
   if(equip){
-   if(equip!=='none'&&!exists.get(id,'shop:'+equip))return {balance,ok:false};
+   if(equip!=='none'&&!catalog.some(i=>i.id===equip&&unlocked(i)))return {balance,ok:false};
    db.prepare('INSERT OR REPLACE INTO frames(profile,frame) VALUES(?,?)').run(publicId(id),equip);
   }
-  const owned=catalog.filter(i=>exists.get(id,'shop:'+i.id)).map(i=>i.id);
+  const owned=catalog.filter(unlocked).map(i=>i.id);
   return {tasks:progress,balance,ok:true,owned,frame:await frame(publicId(id))};
  }
  async function api(id:string,input:Record<string,unknown>){
@@ -121,7 +125,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
   let spend='',price:number=coins.revive,equip='';
   const item=findItem(input.item);
   if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;
-  else if(action==='buy'&&item){
+  else if(action==='buy'&&item&&item.badge===undefined){
    spend='shop:'+item.id;price=item.price;
    if(item.category==='frame')equip=item.id;
   }else if(action==='frame'&&(input.item==='none'||item?.category==='frame'))equip=String(input.item);

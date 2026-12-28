@@ -51,4 +51,11 @@ body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
 
 [data-frame=summit]{--rim:repeating-conic-gradient(#fff8bc 0deg,#ffab60 18deg,#a4326a 30deg,#ffdb88 45deg);--jewel:'▲';--gem:#ffdb88}
 [data-frame=tide]{--rim:conic-gradient(#82fff1,#2072ea,#ab7cff,#56ffdb,#1350ce,#82fff1);--jewel:'≋';--gem:#73ffea}
-[data-skin=nova],[data-skin=circuit]{--block-corner:15.625%}
+[data-skin=circuit]{--block-corner:15.625%}
+[data-skin=nova]{
+ --block-green:url("./supernova/green.png");
+ --block-purple:url("./supernova/purple.png");
+ --block-yellow:url("./supernova/yellow.png");
+ --block-blue:url("./supernova/blue.png");
+ --block-red:url("./supernova/red.png");
+}

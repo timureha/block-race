@@ -30,7 +30,7 @@ import {Leaderboard} from './Leaderboard';
 import {ReadyOverlay} from './ReadyOverlay';
 import {Statistics} from './Statistics';
 import {RoomChat,type ChatMessage} from './RoomChat';
-import {addBotHistory,readBotHistory} from './botHistory';
+import {addBotHistory,readBotHistory,writeBotHistory} from './botHistory';
 import {usePartnerPointer,PointerArrow,PartnerDrag,BotDrag} from './PartnerPointer';
 import {GameAudio} from './audio';
 import {ControlSettings} from './ControlSettings';
@@ -137,7 +137,7 @@ export default function Home(){
  const [botMods,setBotMods]=useState({attack:false,gold:false});
  const [difficulty,setDifficulty]=useState<Difficulty>('medium');
  const [botPointer,setBotPointer]=useState<{x:number;y:number;figureX:number;figureY:number;shape:number;key:number}|null>(null);
- useEffect(()=>{if(!id||!room?.bot||!room.finished||room.botError||!room.start)return;const mine=room.players.find(p=>p.id===id),bot=room.players.find(p=>p.id!==id);if(!mine||!bot)return;const key='block-bot-history:'+id;try{const before=readBotHistory(localStorage.getItem(key));const after=addBotHistory(before,{key:room.seed+':'+room.start,ended:room.end??Date.now(),difficulty:room.bot,attack:room.attack,gold:room.gold,score:mine.game.score,botScore:bot.game.score,replay:[mine,bot].map((p,i)=>({id:i?'bot':'you',name:p.name,game:{score:p.game.score,review:p.game.review}})),result:room.winner==='you'?'win':room.winner?'loss':'draw'});if(after!==before)localStorage.setItem(key,JSON.stringify(after));}catch{}},[id,room?.bot,room?.finished,room?.botError,room?.start,room?.end,room?.winner]);
+ useEffect(()=>{if(!id||!room?.bot||!room.finished||room.botError||!room.start)return;const mine=room.players.find(p=>p.id===id),bot=room.players.find(p=>p.id!==id);if(!mine||!bot)return;const key='block-bot-history:'+id;try{const before=readBotHistory(localStorage.getItem(key));const after=addBotHistory(before,{key:room.seed+':'+room.start,ended:room.end??Date.now(),difficulty:room.bot,attack:room.attack,gold:room.gold,score:mine.game.score,botScore:bot.game.score,replay:[mine,bot].map((p,i)=>({id:i?'bot':'you',name:p.name,game:{score:p.game.score,review:p.game.review}})),result:room.winner==='you'?'win':room.winner?'loss':'draw'});if(after!==before)localStorage.setItem(key,writeBotHistory(after));}catch{setToast('Не удалось сохранить повтор. Проверь свободное место в браузере.')}},[id,room?.bot,room?.finished,room?.botError,room?.start,room?.end,room?.winner]);
  useEffect(()=>()=>{setupWorker.current?.terminate()},[]);
  async function startBot(repeat=false){
   const previous=repeat&&room?.bot?room:null;
@@ -312,7 +312,14 @@ export default function Home(){
   if(JSON.stringify(next)!==JSON.stringify(records))setRecords(next);
   if(next!==saved)try{localStorage.setItem(key,JSON.stringify(next))}catch{}
  },[id,room,started,activeMode,limit,game.score,records]);
- const progress=useProgress(id,records.endless,rating,effect,finished,!!(finished&&room?.bot==='hard'&&room.winner==='you'));
+ const previousBalance=useRef<{id:string;amount:number}|null>(null);
+ useEffect(()=>{
+  if(wallet.balance===null)return;
+  const old=previousBalance.current;
+  if(old?.id===id&&old.amount<wallet.balance)audio.current?.play('coins');
+  previousBalance.current={id,amount:wallet.balance};
+ },[id,wallet.balance]);
+ const progress=useProgress(id,records.endless,rating,effect,finished,!!(finished&&room?.bot==='hard'&&room.winner==='you'),()=>audio.current?.play('achievement'));
  const trainingBest=endless?records.endless:records.timed[limit]??0;
  const clockSeconds=timed?Math.max(0,Math.ceil((deadline?deadline-(room?.end||ended||now+(room&&!room.bot?clockOffset.current:0)):limit*1000)/1000)):elapsed;
  async function api(body:object){const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});const d=await r.json() as Room & {code?:string;error?:string};if(!r.ok)throw Object.assign(Error(d.error),{rejected:true});return d;}
@@ -330,7 +337,7 @@ export default function Home(){
  useEffect(()=>{if(!room||room.bot||!code||!id)return;
  const round=room.round??1;
  const q=new MoveQueue<Room>({
-  send:m=>api({action:'move',code,round:m.round,slot:m.slot,x:m.x,y:m.y,score:m.score,revision:m.revision}),
+  send:m=>api({action:'move',path:m.path,code,round:m.round,slot:m.slot,x:m.x,y:m.y,score:m.score,revision:m.revision}),
   read:async()=>{const r=await fetch('/api/room?code='+code,{headers:{authorization:'Bearer '+id},signal:AbortSignal.timeout(8000)});if(!r.ok){if(r.status===404||r.status===410){q.cancel();setRoom(previous=>previous?{...previous,finished:true,winner:null,endReason:r.status===410?'expired':'unavailable',end:Date.now()}:previous);}throw Error();}return await r.json() as Room},
   game:r=>r.players.find(p=>p.id===id)!.game,
   accept:(r,optimistic)=>{
@@ -367,7 +374,7 @@ export default function Home(){
    };
    const latest=botGameRef.current??opponent.game;
    const star=goldAt(room,Date.now()+motionMs,latest.goldClaim);
-   worker.postMessage({type:'move',game:latest,seed:room.seed,sequence:room.sequence,level,star});
+   worker.postMessage({type:'move',game:{...latest,review:undefined},seed:room.seed,sequence:room.sequence,level,star});
   },Math.max(0,start-Date.now())+Math.max(0,BOT_LEVELS[level].delay-motionMs));
   return()=>{cancelled=true;clearTimeout(timer);clearTimeout(placementTimer);worker?.terminate();setBotPointer(null)};
  },[room?.bot,room?.start,room?.finished,opponent?.game.score,opponent?.game.over]);
@@ -384,7 +391,7 @@ export default function Home(){
   if(room){if(room.coop)audio.current?.play('win');else if(room.teamBattle){if(room.winner)audio.current?.play(room.winner==='you'?'win':'lose');}else if(room.race)audio.current?.play('win');else if(!room.botError&&room.players.length===2&&room.winner)audio.current?.play(room.winner==='you'?'win':'lose');}
   else audio.current?.play(activeMode==='score'&&game.score>=goal||timed&&expired&&!game.over?'win':'lose');
  },[finished,effect,resultKey,room?.winner,room?.botError,activeMode,game.score,goal,timed,expired,game.over]);
- function place(i:number,slot=selected){
+ function place(i:number,slot=selected,path?:string){
   if(slot===null||!enabled||(room?.coop&&moving.current))return;
   const current=liveGame.current??game;
   if(soloFinished(current,activeMode,goal,!!deadline&&Date.now()+(room&&!room.bot?clockOffset.current:0)>=deadline))return;
@@ -392,15 +399,15 @@ export default function Home(){
   if(room&&!room.bot&&!queue.current)return;
   const placedAt=Date.now();
   const animation=resolvePlacement(current,room?.seed??seed,slot,i%8,Math.floor(i/8),room?.sequence,false,goldAt(room,placedAt+clockOffset.current,current.goldClaim));
-  if(!room||room.bot){animation.game=recorded(animation);tasks.record(questMove(animation))}
+  if(!room||room.bot){animation.game=recorded(animation,undefined,path,placedAt);tasks.record(questMove(animation))}
   liveGame.current=animation.game;generation.current++;
   if(room?.bot){setRoom(r=>{if(!r?.bot||r.finished)return r;
    const human=r.players[0];
-   const applied=human.game===current?animation.game:recorded(resolvePlacement(human.game,r.seed,slot,i%8,Math.floor(i/8),r.sequence,false,goldAt(r,placedAt,human.game.goldClaim)));
+   const applied=human.game===current?animation.game:recorded(resolvePlacement(human.game,r.seed,slot,i%8,Math.floor(i/8),r.sequence,false,goldAt(r,placedAt,human.game.goldClaim)),undefined,path,placedAt);
    const bot=r.players[1];
    const players=[{...human,game:applied},r.attack?{...bot,game:freezeRival(bot.game,animation)}:bot];
    const outcome=botOutcome(applied,players[1].game,r.target,r.mode==='time');return {...r,players,...outcome,endReason:outcome.finished?(r.mode!=='time'&&players.some(p=>p.game.score>=r.target)?'target':'no_moves'):undefined,end:outcome.finished?Date.now():null}});}
-  else if(room){if(room.coop)moving.current=true;setConnection('syncing');setRoom(r=>r?{...r,myTurn:r.coop?false:r.myTurn,nextPlayer:r.coop?(r.nextPlayer??0)+1<r.players.length?(r.nextPlayer??0)+1:0:r.nextPlayer,players:r.players.map(p=>r.coop||p.id===id?{...p,game:animation.game}:p)}:r);queue.current!.enqueue({round:room.round??1,slot,x:i%8,y:Math.floor(i/8),score:current.score,revision:room.coop?room.revision:undefined,after:animation.game,committed:(score)=>tasks.record({...questMove(animation),points:Math.max(0,score-current.score)})});}
+  else if(room){if(room.coop)moving.current=true;setConnection('syncing');setRoom(r=>r?{...r,myTurn:r.coop?false:r.myTurn,nextPlayer:r.coop?(r.nextPlayer??0)+1<r.players.length?(r.nextPlayer??0)+1:0:r.nextPlayer,players:r.players.map(p=>r.coop||p.id===id?{...p,game:animation.game}:p)}:r);queue.current!.enqueue({path,round:room.round??1,slot,x:i%8,y:Math.floor(i/8),score:current.score,revision:room.coop?room.revision:undefined,after:animation.game,committed:(score)=>tasks.record({...questMove(animation),points:Math.max(0,score-current.score)})});}
   else{const began=started||Date.now();
    if(!started)setStarted(began);
    if(endless)persistRun(animation.game.over?null:{game:animation.game,seed,started:began});
@@ -409,7 +416,7 @@ export default function Home(){
  }
 
  const {publish:publishPointer,remote:partnerPointer}=usePartnerPointer({id,code,coop:!!room?.coop,canSend:!!room?.coop&&enabled,canWatch:!!room?.coop&&!room.myTurn&&!finished&&!!room.start&&countdown===0,round:room?.round??1,revision:room?.revision??0});
- const {boardRef,drag,begin:beginDrag,update:updateDrag,end:endDrag,cancel:cancelDrag}=useDrag(game,enabled||hinting&&!!room?.coop&&!room.myTurn&&!signalBusy,(i,slot)=>{if(hinting)void sendSignal('placement',i,slot);else place(i,slot)},setSelected,setHover,publishPointer,controls);
+ const {boardRef,drag,begin:beginDrag,update:updateDrag,end:endDrag,cancel:cancelDrag}=useDrag(game,enabled||hinting&&!!room?.coop&&!room.myTurn&&!signalBusy,(i,slot,path)=>{if(hinting)void sendSignal('placement',i,slot);else place(i,slot,path)},setSelected,setHover,publishPointer,controls);
 
  function startPractice(next:TrainingMode,run:ReturnType<typeof readEndless>){
   const nextSeed=run?.seed??randomSeed();

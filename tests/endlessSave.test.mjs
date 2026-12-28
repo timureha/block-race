@@ -60,14 +60,15 @@ test('drag preview matches frozen and normal streak and full clear scoring',()=>
 });
 
 import {recorded,frameBoard} from '../src/review.ts';
-test('replay keeps the last eight placements and totals across an endless save',()=>{
+test('replay keeps all placements and totals across an endless save',()=>{
  let game=fresh(11,true);
  for(let i=0;i<10;i++){
   game.pieces=[0,0,0];
   const placement=resolvePlacement(game,11,0,i%8,0);
   game=recorded(placement);
  }
- assert.equal(game.review.frames.length,8);
+ assert.equal(game.review.frames.length,10);
+ assert.equal(game.review.frames[0].score,1);
  assert.equal(game.review.moves,10);
  assert.equal(game.review.lines,1);
  assert.equal(game.review.bestStreak,1);
@@ -87,4 +88,28 @@ test('replay reconstructs intersecting lines before and after the clear',()=>{
  assert.deepEqual(frameBoard(review.frames[0],false),placement.beforeClear);
  assert.deepEqual(frameBoard(review.frames[0],true),placement.game.board);
  assert.equal(game.review,undefined);
+});
+
+import {sample,encodePath,decodePath} from '../src/trace.ts';
+import {packFrames,unpackFrames} from '../src/packedReview.ts';
+test('long gestures retain endpoints with bounded payload and invalid traces are ignored',()=>{
+ const points=[];
+ for(let i=0;i<800;i++)sample(points,i/100,9-i/100,i*10,i===799);
+ const text=encodePath(points),path=decodePath(text);
+ assert.ok(text.length<=288);
+ assert.equal(path[0].y,9);
+ assert.ok(Math.abs(path.at(-1).x-7.99)<.01);
+ assert.ok(Math.abs(path.at(-1).t-7990)<5);
+ assert.deepEqual(decodePath('A'.repeat(300)),[]);
+});
+test('compact replay restores every move including clears, time and pointer data',()=>{
+ let game=fresh(11,true);
+ for(let i=0;i<120;i++){
+  game.pieces=[0,0,0];
+  game=recorded(resolvePlacement(game,11,0,i%8,0),'Игрок','AAQQQQABQQQQ',1000+i*800);
+ }
+ const frames=game.review.frames;
+ const result=JSON.stringify(packFrames(frames));
+ assert.deepEqual(unpackFrames(JSON.parse(result)),frames);
+ assert.ok(result.length<JSON.stringify(frames).length/2);
 });

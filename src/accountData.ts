@@ -1,5 +1,5 @@
 import {readRecords} from './records.ts';
-import {readBotHistory,addBotHistory} from './botHistory.ts';
+import {readBotHistory,addBotHistory,writeBotHistory} from './botHistory.ts';
 export const globals=['block-name','block-theme-v1','block-skin','block-endless-v1'];
 export const fields=[...globals,'block-records:','block-badges:','block-bot-history:','block-outfits:','block-quests:'];
 export type Data=Record<string,string|null>;
@@ -18,7 +18,7 @@ export function mergeData(old:Data,patch:Data){
    if(Array.isArray(incoming))incoming.slice(0,128).forEach((v,i)=>{if(Number.isSafeInteger(v)&&v>0&&!dates[i])dates[i]=v});
    data[k]=JSON.stringify(dates);
   }else if(k==='block-bot-history:'){
-   data[k]=JSON.stringify(readBotHistory(value).reduce(addBotHistory,readBotHistory(old[k])));
+   data[k]=writeBotHistory(readBotHistory(value).reduce(addBotHistory,readBotHistory(old[k])));
   }else data[k]=value;
  }
  return data;

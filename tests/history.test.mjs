@@ -88,7 +88,7 @@ test('combined modifiers award server gold and protect archived replays after ro
   const g=room.players[0].game;
   g.pieces=[0,0,0];g.board.fill(1,y*8+1,y*8+8);g.board[(y*8+9)%64]=1;
   db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
-  const result=api('POST',ids[0],{action:'move',code,slot:0,x:0,y,score:0});
+  const result=api('POST',ids[0],{action:'move',code,slot:0,x:0,y,score:0,path:'AAQQQQABQQQQ'});
   assert.equal(result.body.players[0].game.score,351);
   assert.equal(result.body.players[1].game.frozen,3);
   const replay={action:'replay',code,round:1};
@@ -100,6 +100,7 @@ test('combined modifiers award server gold and protect archived replays after ro
   assert.equal(entry.mode,'mixed');assert.equal(entry.replay,1);
   assert.equal(api('POST',ids[2],replay).status,404);
   const saved=api('POST',ids[1],replay).body;
+  assert.equal(saved.players[0].game.review.frames[0].path,'AAQQQQABQQQQ');
   assert.equal(saved.players[1].id,'you');
   assert.equal(saved.players[0].game.review.frames[0].goldBonus,200);
   assert.ok(ids.every(id=>!JSON.stringify(saved).includes(id)));

@@ -9,7 +9,7 @@ export {badges};
 
 
 
-export function useProgress(id:string,record:number,rating:{rankedWins:number}|null,effect:Placement|null,finished:boolean,hardWin:boolean){
+export function useProgress(id:string,record:number,rating:{rankedWins:number}|null,effect:Placement|null,finished:boolean,hardWin:boolean,onEarn:()=>void){
  const [earned,setEarned]=useState<number[]>([]);
  const ranked=rating?.rankedWins??0;
  useEffect(()=>{
@@ -20,6 +20,7 @@ export function useProgress(id:string,record:number,rating:{rankedWins:number}|n
   const done=[effect?.allClear,effect&&(effect.rows.length+effect.cols.length)>=2,(effect?.game.streak??0)>=3,record>=1000,record>=5000,(effect?.goldBonus??0)>0,false,false,false,hardWin];
   for(const {index,wins} of rankedMilestones)done[index]=ranked>=wins;
   const next=badges.map((_,i)=>previous[i]||(done[i]?Date.now():0));
+  if(next.some((date,i)=>date&&!previous[i]))onEarn();
   next.forEach((date,i)=>{if(date&&!previous[i])notify(id,'badge-'+i,'Получено достижение «'+badges[i][0]+'» · +'+coins.badge+' монет')});
   setEarned(next);
   if(next.some((t,i)=>t&&!previous[i]))try{localStorage.setItem(key,JSON.stringify(next))}catch{}

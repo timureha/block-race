@@ -15,6 +15,7 @@ public class ReleaseTest {
     return apk.getInputStream(entry);
    };
    Updates.Source network=args.length==0?path->new FileInputStream(new File("dist",path)):Updates.web(args[0]);
+   byte[] release=Updates.read(network.open(Updates.LIST),131072);
    Updates u=new Updates(root,bundled,path->{System.out.println("GET "+path);return network.open(path);});
    u.start();u.ready();u.check();
    Updates.Source offline=path->{throw new IOException("no network");};
@@ -22,7 +23,6 @@ public class ReleaseTest {
    if(u.pending&&!next.trial)throw new AssertionError();
    next.ready();
    Updates restored=new Updates(root,bundled,offline);restored.start();
-   byte[] release=Updates.read(new FileInputStream("dist/game-update.txt"),131072);
    for(Updates.Entry e:Updates.parse(release))e.check(restored.open(e.path));
    System.out.println("OK: offline release verified from APK and updated assets");
   }finally{Updates.discard(root);}

@@ -10,13 +10,14 @@ export function setupCoins(db:DatabaseSync){
   owner TEXT NOT NULL,event TEXT NOT NULL,amount INTEGER NOT NULL,synced INTEGER DEFAULT 0,
   PRIMARY KEY(owner,event));
  CREATE INDEX IF NOT EXISTS coin_queue ON coin_events(synced,owner);
- CREATE TRIGGER IF NOT EXISTS win_coins AFTER INSERT ON match_history
- WHEN NEW.result='win' AND NEW.mode NOT IN ('daily','coop')
- BEGIN INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(NEW.id,'win:'||NEW.code||':'||NEW.round,${coins.win}); END;
+ DROP TRIGGER IF EXISTS win_coins;
  CREATE TRIGGER IF NOT EXISTS daily_coins AFTER INSERT ON daily_runs
  BEGIN INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(NEW.id,'daily:'||NEW.day,${coins.daily}); END;`);
  const earn=db.prepare('INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(?,?,?)');
- return (id:string,bit:number)=>earn.run(id,'badge:'+bit,coins.badge);
+ return {
+  awardBadge:(id:string,bit:number)=>earn.run(id,'badge:'+bit,coins.badge),
+  awardWin:(id:string,code:string,round:number,amount=Number(coins.win))=>earn.run(id,'win:'+code+':'+round,amount)
+ };
 }
 
 // All event IDs and prices are assigned by the server. Retry the same purchase

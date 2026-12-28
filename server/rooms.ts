@@ -1,6 +1,6 @@
 import {setupCoins} from './wallet.ts';
 import {badges as badgeList} from '../src/badges.ts';
-import {rankedPrize,winRun} from '../src/streaks.ts';
+import {rankedPrize,rankedPenalty,rankedCoins,rankedMilestones} from '../src/streaks.ts';
 import {publicId} from './publicId.ts';
 import {goldAt} from '../src/gold.ts';
 import {recorded} from '../src/review.ts';
@@ -10,7 +10,7 @@ import {fresh,freezeRival,resolvePlacement,buildSequence,fits,type Game} from '.
 function liveBoard({review,...game}:Game){return game}
 export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
-export type Room={gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
+export type Room={gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;winCoins?:number;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
 type Input={recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
@@ -61,7 +61,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
  CREATE INDEX IF NOT EXISTS followers ON follows(peer,owner);
  CREATE TABLE IF NOT EXISTS friend_events(seq INTEGER PRIMARY KEY AUTOINCREMENT,recipient TEXT,actor TEXT,at INTEGER,mutual INTEGER);
  CREATE INDEX IF NOT EXISTS events_for_player ON friend_events(recipient,seq);`);
- const awardBadge=setupCoins(db);
+ const {awardBadge,awardWin}=setupCoins(db);
  function contacts(id:string){
   return db.prepare(`SELECT name,publicId,
    EXISTS(SELECT 1 FROM follows WHERE owner=? AND peer=p.id) AS sent,
@@ -85,7 +85,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
    COALESCE(SUM(a.result='draw'),0) AS draws
    FROM match_history a JOIN match_history b USING(code,round)
    WHERE a.id=? AND b.id=? AND a.mode IN ('friendly','ranked','attack','mixed','gold')`).get(viewer,target);
-  return {...info,friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),onlineWins:streak(target).wins.length,rankedWins:streak(target,true).wins.length,versus};
+  return {...info,friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),rankedWins:rankedStreak(target),versus};
  }
  function profile(id:string,name?:string):Rating{if(db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id).changes)register.run(id,publicId(id));if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
  function leaderboard(id:string){
@@ -110,19 +110,24 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
   const players=data.players.map((p,i)=>({id:p.id===id?'you':'player-'+i,name:p.name,game:{score:p.score,review:p.review}}));
   return {players:data.coop?[players.find(p=>p.id==='you')??players[0]]:players};
  }
- function streak(id:string,ranked=false){
-  const filter=ranked?" AND mode='ranked'":" AND mode NOT IN ('daily','coop')";
-  const rows=db.prepare('SELECT ended,result FROM match_history WHERE id=?'+filter+' ORDER BY ended DESC,rowid DESC').iterate(id);
-  return winRun(rows as Iterable<{ended:number;result:string}>);
+ function rankedStreak(id:string){
+  const rows=db.prepare("SELECT result FROM match_history WHERE id=? AND mode='ranked' ORDER BY ended DESC,rowid DESC").iterate(id);
+  let count=0;
+  for(const row of rows){
+   if(row.result!=='win')break;
+   count++;
+  }
+  return count;
  }
  function historyMode(room:Room){return room.dailyDate?'daily':room.coop?'coop':room.teamBattle?'team':room.race?'race':room.gold?(room.attack?'mixed':'gold'):room.attack?'attack':room.ranked?'ranked':'friendly';}
  function archiveRoom(code:string,room:Room,alerts: (()=>void)[]){if(room.start===null)return;storeReplay(code,room);const mode=historyMode(room),round=room.round??1,ended=room.end??now();for(const p of room.players){if(!room.finished&&!p.left)continue;const place=room.race?racePlace(room,p):null,opponentScore=room.teamBattle?teamScores(room)[p.team===0?1:0]:room.players.filter(q=>q.id!==p.id).reduce((max,q)=>Math.max(max,q.game.score),0);const result=p.left&&!room.finished?'left':room.coop||room.dailyDate?'finished':room.race?place===1?'win':'place':room.teamBattle?room.winnerTeam===null?'draw':room.winnerTeam===p.team?'win':'loss':room.winner===null?'draw':room.winner===p.id?'win':'loss';const inserted=db.prepare('INSERT OR IGNORE INTO match_history(code,round,id,mode,score,opponent_score,place,players,result,ended,reason) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(code,round,p.id,mode,p.game.score,opponentScore,place,room.players.length,result,ended,room.endReason??null);
+ if(inserted.changes&&result==='win')awardWin(p.id,code,round,room.ranked?room.winCoins:undefined);
  if(inserted.changes&&room.finished&&!room.dailyDate&&!p.left){
   const label=room.race?place+' место':result==='win'?'Победа':result==='loss'?'Поражение':result==='draw'?'Ничья':'Матч завершён';
-  if(result==='win'){
-   const wins=streak(p.id).wins.length;
-   for(const i of [wins===3?6:wins===5?7:-1,room.ranked&&streak(p.id,true).wins.length===3?8:-1]){
-    if(i<0)continue;
+  if(result==='win'&&mode==='ranked'){
+   const wins=rankedStreak(p.id);
+   for(const {index:i,wins:threshold} of rankedMilestones){
+    if(wins!==threshold)continue;
     const mask=1<<i;
     if(db.prepare('UPDATE public_profiles SET badges=badges | ? WHERE id=? AND (badges & ?)=0').run(mask,p.id,mask).changes)
       {awardBadge(p.id,i);alerts.push(()=>send?.(p.id,'badge','Получено достижение «'+badgeList[i][0]+'»','badge-'+i));}
@@ -139,10 +144,13 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
   try{
    const stored=db.prepare('SELECT data FROM rooms WHERE code=?').get(code) as {data:string}|undefined;
    const prior=stored?JSON.parse(stored.data) as Room:null;
-   if(prior?.rated&&(prior.round??1)===(room.round??1)){room.rated=true;room.ratingDeltas=prior.ratingDeltas;room.ratingAfter=prior.ratingAfter;}
+   if(prior?.rated&&(prior.round??1)===(room.round??1)){room.rated=true;room.ratingDeltas=prior.ratingDeltas;room.ratingAfter=prior.ratingAfter;room.winCoins=prior.winCoins;}
    if(!room.coop&&!room.teamBattle&&!room.race&&room.ranked&&room.finished&&room.players.length===2&&!room.rated){
     room.ratingDeltas=[];room.ratingAfter=[];
-    for(const p of room.players){const before=profile(p.id),win=room.winner===p.id,draw=room.winner===null;const rating=Math.max(0,before.rating+(draw?0:win?rankedPrize(streak(p.id,true).wins.length):-25));
+    for(const p of room.players){const before=profile(p.id),win=room.winner===p.id,draw=room.winner===null;
+     const previous=win?rankedStreak(p.id):0;
+     if(win)room.winCoins=rankedCoins(previous);
+     const rating=Math.max(0,before.rating+(draw?0:win?rankedPrize(previous):-rankedPenalty(before.rating)));
      db.prepare('UPDATE ratings SET rating=?,wins=wins+?,losses=losses+?,draws=draws+? WHERE id=?').run(rating,Number(win),Number(!draw&&!win),Number(draw),p.id);
      room.ratingDeltas.push(rating-before.rating);room.ratingAfter.push(rating);
     }room.rated=true;
@@ -275,8 +283,8 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
    if(input.action==='profile'){
     const base=profile(id,input.name);
     if(input.details!==true)return {status:200,body:base};
-    const rankedWins=streak(id,true).wins.length;
-    return {status:200,body:{...base,publicId:publicId(id),rankedWins,onlineRun:streak(id),nextPrize:rankedPrize(rankedWins)}};
+    const rankedWins=rankedStreak(id);
+    return {status:200,body:{...base,publicId:publicId(id),rankedWins,nextPrize:rankedPrize(rankedWins)}};
    }
    if(input.action==='recover'){
     for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=? ORDER BY created DESC').all(now()-86400000) as {code:string;data:string}[]){
@@ -351,7 +359,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
      room.round=round+1;room.start=now()+5000;room.end=null;room.finished=false;room.winner=null;
      room.nextPlayer=room.coop?round%room.players.length:0;room.revision=0;
      delete room.rematchClosed;delete room.endReason;delete room.endedBy;delete room.winnerTeam;delete room.lastMove;
-     delete room.rated;delete room.ratingDeltas;delete room.ratingAfter;
+     delete room.rated;delete room.winCoins;delete room.ratingDeltas;delete room.ratingAfter;
      room.players.forEach(p=>{p.game=structuredClone(game);delete p.activity;delete p.idleExit;delete p.withdrawn;delete p.left;delete p.ready;delete p.rematchReady;});
      pointers.delete(input.code!.toUpperCase());signals.delete(input.code!.toUpperCase());
     }

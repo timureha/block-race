@@ -45,6 +45,7 @@ export function Wallet({wallet}:{wallet:ReturnType<typeof useWallet>}){
   <summary>Золотые монеты <Gold value={wallet.balance}/></summary>
   {wallet.error&&<button className="text-button" onClick={()=>wallet.refresh()}>{wallet.error} · Обновить</button>}
   <p>Победа онлайн <b>+{coins.win}</b></p>
+  <p>Победа в рейтинге с учётом серии <b>+15–30</b></p>
   <p>Каждое достижение <b>+{coins.badge}</b></p>
   <p>Участие в испытании дня <b>+{coins.daily}</b></p>
   <p>Первая победа за день на каждом уровне бота <b>+{coins.bot}</b></p>

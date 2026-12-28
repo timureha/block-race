@@ -1,18 +1,16 @@
+import {coins} from './prices.ts';
+
 export function rankedPrize(previousWins:number){
  return Math.min(50,Math.round(25*Math.pow(1.05,Math.min(previousWins,15))));
 }
 
-export type Run={wins:number[];stop:number};
-export function winRun(results:Iterable<{ended:number;result:string}>):Run{
- const wins:number[]=[];
- for(const item of results){
-  if(item.result==='finished')continue;
-  if(item.result!=='win')return {wins,stop:item.ended};
-  wins.push(item.ended);
- }
- return {wins,stop:0};
+export function rankedPenalty(rating:number){
+ return Math.min(35,25+Math.floor(Math.max(0,rating-1100)/40));
 }
 
-export function combinedWins(a:Run,b:Run){
- return a.wins.filter(t=>t>b.stop).length+b.wins.filter(t=>t>a.stop).length;
+export function rankedCoins(previousWins:number){
+ return Math.min(30,coins.win+3*Math.max(0,previousWins));
 }
+
+// Preserve existing badge indices in saved profiles.
+export const rankedMilestones=[{index:6,wins:2},{index:8,wins:3},{index:7,wins:5}];

@@ -138,7 +138,7 @@ test('only finished rooms expose replays and a rematch starts clean',()=>{
  }finally{s.db.close()}
 });
 
-import {rankedPrize,winRun,combinedWins} from '../src/streaks.ts';
+import {rankedPrize,rankedPenalty,rankedCoins} from '../src/streaks.ts';
 test('ranked streak compounds once per match, persists across restart and resets on defeat',()=>{
  const s=setup({ranked:true});
  try{
@@ -153,7 +153,10 @@ test('ranked streak compounds once per match, persists across restart and resets
    assert.deepEqual(result.ratingDeltas,[[25,26,28][round-1],-25]);
    s.read();s.restart();
    assert.equal(profile().rankedWins,round);
-   assert.equal(profile().onlineRun.wins.length,round);
+   assert.equal(result.winCoins,15+3*(round-1));
+   assert.equal(s.read().winCoins,result.winCoins);
+   const awards=s.db.prepare("SELECT amount FROM coin_events WHERE owner=? AND event LIKE 'win:%' ORDER BY rowid").all(ids[0]);
+   assert.deepEqual(awards.map(r=>r.amount),[15,18,21].slice(0,round));
    again(round);
   }
   assert.equal(profile().rating,1079);
@@ -164,13 +167,17 @@ test('ranked streak compounds once per match, persists across restart and resets
   assert.equal(rankedPrize(99999),50);
  }finally{s.db.close()}
 });
-test('unranked loss resets only overall run and ranked draw resets the next award',()=>{
+test('unranked results do not affect the ranked streak and a ranked draw resets it',()=>{
  const s=setup({ranked:true});
  try{
   s.finish();
   const profile=()=>s.post(0,{action:'profile',details:true}).body;
   s.db.prepare("INSERT INTO match_history(code,round,id,mode,score,opponent_score,players,result,ended) VALUES ('ABCD1234',1,?,'friendly',0,1,2,'loss',16000)").run(ids[0]);
-  assert.equal(profile().onlineRun.wins.length,0);
+  assert.equal(profile().rankedWins,1);
+  for(const mode of ['friendly','race','team','attack','mixed','gold']){
+   s.db.prepare("INSERT INTO match_history(code,round,id,mode,score,opponent_score,players,result,ended) VALUES (?,1,?,?,1,0,2,'win',17000)").run(mode,ids[0],mode);
+   assert.equal(profile().rankedWins,1);
+  }
   assert.equal(profile().nextPrize,26);
   for(const i of [0,1])s.post(i,{action:'rematch',round:1,ready:true});
   s.edit(room=>{room.mode='time';room.duration=30});
@@ -179,9 +186,42 @@ test('unranked loss resets only overall run and ranked draw resets the next awar
   assert.equal(profile().draws,1);
  }finally{s.db.close()}
 });
-test('mixed streak ignores games without winners and counts only wins since the last break',()=>{
- const online=winRun([{ended:9,result:'win'},{ended:7,result:'finished'},{ended:4,result:'win'},{ended:2,result:'loss'}]);
- const bots=winRun([{ended:8,result:'win'},{ended:6,result:'draw'}]);
- assert.equal(combinedWins(online,bots),2);
- assert.equal(combinedWins(online,{wins:[8,1],stop:0}),3);
+test('ranked penalties use the pre-match rating and cap at 35',()=>{
+ for(const [rating,penalty] of [[1000,25],[1100,25],[1139,25],[1140,26],[1300,30],[1499,34],[1500,35],[2800,35]]){
+  assert.equal(rankedPenalty(rating),penalty);
+  const s=setup({ranked:true});
+  try{
+   s.db.prepare('UPDATE ratings SET rating=? WHERE id=?').run(rating,ids[1]);
+   const match=s.finish().body;
+   assert.deepEqual(match.ratingDeltas,[25,-penalty]);
+   assert.equal(s.read(1).players[1].rating,rating-penalty);
+   assert.equal(s.post(1,{action:'profile'}).body.rating,rating-penalty);
+  }finally{s.db.close()}
+ }
+});
+test('coin streak caps, ignores casual wins, and starts again after a ranked loss',()=>{
+ assert.deepEqual([0,1,2,3,4,5,6,99].map(rankedCoins),[15,18,21,24,27,30,30,30]);
+ const s=setup({ranked:true});
+ try{
+  for(const [i,winner] of [0,0,1,0].entries()){
+   if(i){
+    for(const j of [0,1])s.post(j,{action:'rematch',round:i,ready:true});
+    s.advance(5000);
+    assert.equal(s.read().winCoins,undefined);
+   }
+   assert.equal(s.finish(winner).body.winCoins,[15,18,15,15][i]);
+  }
+ }finally{s.db.close()}
+ const casual=setup();
+ try{
+  for(let i=0;i<3;i++){
+   if(i){
+    for(const j of [0,1])casual.post(j,{action:'rematch',round:i,ready:true});
+    casual.advance(5000);
+   }
+   casual.finish();
+  }
+  assert.equal(casual.post(0,{action:'profile',details:true}).body.rankedWins,0);
+  assert.deepEqual(casual.db.prepare("SELECT amount FROM coin_events WHERE owner=?").all(ids[0]).map(r=>r.amount),[15,15,15]);
+ }finally{casual.db.close()}
 });

@@ -29,13 +29,13 @@ function buildShapes(){
  return shapes;
 }
 export const SHAPES=buildShapes();
-export type Game = { revived?:boolean; goldClaim?:number; review?:import("./review.ts").Review; frozen?:number; board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number };
+export type Game = { revived?:boolean; goldClaim?:number; review?:import("./review.ts").Review; frozen?:number; board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number; protection?:number };
 export type TrainingMode='endless'|'score'|'time';
 export const CLEAR_BONUS=50,ALL_CLEAR_BONUS=500;
 export function soloFinished(game:Game,mode:TrainingMode,target:number,timeExpired=false){return game.over||(mode==='time'?timeExpired:mode==='score'&&game.score>=target);}
 export function deal(seed:number, turn:number) { return [0,1,2].map(i=>{let x=(seed+turn*997+i*7919)|0;x=Math.imul(x^(x>>>16),0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)%SHAPES.length;}); }
 export function randomSeed(){return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];}
-export function fresh(seed:number,adaptive=false,sequence?:number[][]):Game {return {board:Array(64).fill(0),pieces:sequence?.[0]?.slice()??(adaptive?assistedDeal(Array(64).fill(0),seed,0).pieces:deal(seed,0)),score:0,turn:0,over:false,adaptive,streak:0};}
+export function fresh(seed:number,adaptive=false,sequence?:number[][]):Game {return {board:Array(64).fill(0),pieces:sequence?.[0]?.slice()??(adaptive?assistedDeal(Array(64).fill(0),seed,0).pieces:deal(seed,0)),score:0,turn:0,over:false,adaptive,streak:0,protection:0};}
 export function fits(board:number[], shape:number, x:number,y:number) {return SHAPES[shape].every(([dx,dy])=>x+dx>=0&&x+dx<8&&y+dy>=0&&y+dy<8&&!board[(y+dy)*8+x+dx]);}
 export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:number,sequence?:number[][],previewOnly=false,gold:ReturnType<typeof import("./gold.ts").goldAt>=null) {
  const shape=game.pieces[slot]; if(game.over||shape==null||!fits(game.board,shape,x,y))throw Error('Фигура не помещается');
@@ -48,12 +48,16 @@ export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:nu
  const over=!pieces.some(p=>p!==null&&board.some((_,i)=>fits(board,p,i%8,Math.floor(i/8))));
  const allClear=cleared.length>0&&board.every(cell=>cell===0);
  const clearBonus=cleared.length?CLEAR_BONUS:0,allClearBonus=allClear?ALL_CLEAR_BONUS:0;
- const streak=cleared.length?(game.streak??0)+1:0,streakBonus=Math.min(100,Math.max(0,streak-1)*10);
+ const lines=rows.length+cols.length;
+ const reserve=game.protection??0;
+ const protection=lines?reserve+lines-1:Math.max(0,reserve-1);
+ const streak=lines?(game.streak??0)+1:reserve?(game.streak??0):0;
+ const streakBonus=lines?Math.min(100,(streak-1)*10):0;
  const collected=gold&&cleared.includes(gold.cell)?gold:null;
  const bonus=(collected?200:0)+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus+streakBonus;
  const frozen=game.frozen??0;
  const gained=SHAPES[shape].length+(frozen?Math.floor(bonus/2):bonus);
- return {goldCell:gold?.cell,goldBonus:collected?(frozen?100:200):0,game:{...game,...(collected?{goldClaim:collected.wave}:{}),...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
+ return {goldCell:gold?.cell,goldBonus:collected?(frozen?100:200):0,game:{...game,...(collected?{goldClaim:collected.wave}:{}),...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak,protection},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
 }
 export function freezeRival(game:Game,placement:Placement){
  const lines=placement.rows.length+placement.cols.length;

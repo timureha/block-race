@@ -9,7 +9,7 @@ export function readEndless(storage?:Storage):Save|null{
   const {seed,game,started,pending}:Save=JSON.parse((storage??localStorage).getItem(key)??'null');
   if(!natural(seed)||seed>0xffffffff||!natural(started)||!started||
      !game.adaptive||game.over!==(pending===true)||pending&&!!game.revived||!natural(game.score)||!game.score||
-     !natural(game.turn)||!natural(game.streak??0))return null;
+     !natural(game.turn)||!natural(game.streak??0)||!natural(game.protection??0))return null;
   const {board,pieces}=game;
   if(!Array.isArray(board)||board.length!==64||!board.every(x=>natural(x)&&x<=5)||
      !Array.isArray(pieces)||pieces.length!==3||

@@ -141,3 +141,32 @@ test('route validation rejects overlapping placements despite individual fit',as
  assert.equal(verifyDeal(Array(64).fill(0),[4,4,4],[{shape:4,x:0,y:0},{shape:4,x:0,y:0},{shape:4,x:3,y:3}]),false);
  assert.equal(verifyDeal(board,[4,4,4],[{shape:4,x:0,y:0},{shape:4,x:2,y:2},{shape:4,x:4,y:4}]),false);
 });
+
+test('multi-line shields stack, preserve the next bonus and never pay on quiet moves',async()=>{
+ const {resolvePlacement}=await import('../src/game.ts');
+ let game=fresh(11);
+ const clear=n=>{
+  game.board=Array(64).fill(0);
+  for(let i=0;i<n;i++)game.board.fill(1,i*8+1,i*8+8);
+  game.pieces=[n===3?3:n===2?3:0,0,0];
+  return resolvePlacement(game,11,0,0,0);
+ };
+ const quiet=()=>{
+  game.pieces=[0,0,0];
+  const p=resolvePlacement(game,11,0,game.board.indexOf(0)%8,Math.floor(game.board.indexOf(0)/8));
+  assert.equal(p.gained,1);assert.equal(p.streakBonus,0);
+  return p.game;
+ };
+ game=clear(2).game;
+ assert.equal(game.protection,1);
+ game=quiet();assert.equal(game.streak,1);assert.equal(game.protection,0);
+ const next=clear(1);assert.equal(next.streakBonus,10);game=next.game;
+ game=quiet();assert.equal(game.streak,0);
+ game=clear(3).game;assert.equal(game.protection,2);
+ game=clear(2).game;assert.equal(game.protection,3);
+ game=clear(1).game;assert.equal(game.protection,3);
+ for(let i=2;i>=0;i--){game=quiet();assert.equal(game.streak,3);assert.equal(game.protection,i)}
+ const protectedGame=structuredClone(game);
+ assert.equal(clear(1).streakBonus,30);
+ game=protectedGame;game=quiet();assert.equal(game.streak,0);
+});

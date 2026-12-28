@@ -31,10 +31,10 @@ export class GameAudio {
  }
  setEnabled(enabled:boolean){this.enabled=enabled;if(!enabled)this.stop();}
  unlock(){if(this.enabled&&!this.disposed&&this.context.state!=='running'&&this.context.state!=='closed')void this.context.resume().catch(()=>{});}
- play(name:SoundName){void this.start(name);}
+ play(name:SoundName,streak=1){void this.start(name,streak);}
  beep(final=false){this.play(final?'countdown2':'countdown1');}
  private warn(message:string){if(!this.disposed&&message!==this.reported){this.reported=message;this.notify(message)}}
- private async start(name:SoundName){
+ private async start(name:SoundName,streak:number){
   if(!this.enabled||this.disposed)return;
   const reward=name==='coins'||name==='achievement',epoch=this.epoch;
   const request=reward?this.request:++this.request,started=Date.now();
@@ -49,6 +49,7 @@ export class GameAudio {
   const buffer=this.buffers.get(name);if(!buffer)return;
   if(!reward)this.stopSources();
   const source=this.context.createBufferSource(),gain=this.context.createGain();
+  if(name==='clear'&&streak>1)source.playbackRate.value=Math.min(source.playbackRate.maxValue,1.05**Math.max(0,streak-1));
   source.buffer=buffer;gain.gain.value=reward?.75:name==='place'?.65:name==='clear'?.8:1;
   source.connect(gain);gain.connect(this.context.destination);const pool=reward?this.rewards:this.sources;pool.add(source);
   source.onended=()=>{pool.delete(source);source.disconnect();gain.disconnect()};

@@ -4,7 +4,7 @@ import {GameAudio} from '../src/audio.ts';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('audio preloads the supplied files, waits for interaction and obeys mute and disposal',async t=>{
- const requested=[],played=[],stopped=[];let context;
+ const requested=[],played=[],stopped=[],rates=[];let context;
  class FakeAudioContext {
   state='suspended';destination={};
   constructor(){context=this}
@@ -12,7 +12,7 @@ test('audio preloads the supplied files, waits for interaction and obeys mute an
   async resume(){this.state='running'}
   async close(){this.state='closed'}
   createGain(){return {gain:{value:1},connect(){},disconnect(){}}}
-  createBufferSource(){const node={buffer:null,connect(){},disconnect(){},start(){played.push(this.buffer.name)},stop(){stopped.push(this.buffer.name);this.onended?.()}};return node}
+  createBufferSource(){const node={playbackRate:{value:1,maxValue:3e38},buffer:null,connect(){},disconnect(){},start(){played.push(this.buffer.name);rates.push(this.playbackRate.value)},stop(){stopped.push(this.buffer.name);this.onended?.()}};return node}
  }
  const original=globalThis.AudioContext;globalThis.AudioContext=FakeAudioContext;t.after(()=>{if(original)globalThis.AudioContext=original;else delete globalThis.AudioContext});
  t.mock.method(globalThis,'fetch',async url=>{requested.push(url);return {ok:true,arrayBuffer:async()=>url}});
@@ -27,7 +27,9 @@ test('audio preloads the supplied files, waits for interaction and obeys mute an
  audio.beep(true);await tick();assert.equal(played.at(-1),'/sounds/countdown2.mp3');
  audio.play('win');audio.play('achievement');audio.play('coins');await tick();
  assert.deepEqual(played.slice(-3),['/sounds/win.mp3','/sounds/achievement.mp3','/sounds/coins.mp3']);
- audio.dispose();audio.play('clear');assert.equal(played.length,8);assert.equal(context.state,'closed');
+ for(const [name,n] of [['clear',1],['clear',2],['place',2],['clear',3],['clear',1]]){audio.play(name,n);await tick()}
+ assert.deepEqual(rates.slice(-5),[1,1.05,1,1.05**2,1]);
+ audio.dispose();audio.play('clear');assert.equal(played.length,13);assert.equal(context.state,'closed');
 });
 
 test('unavailable audio never breaks gameplay or queues stale sounds',async t=>{

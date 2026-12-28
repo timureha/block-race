@@ -29,7 +29,7 @@ function buildShapes(){
  return shapes;
 }
 export const SHAPES=buildShapes();
-export type Game = { revived?:boolean; goldClaim?:number; review?:import("./review.ts").Review; frozen?:number; board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number; protection?:number };
+export type Game = { revived?:boolean; goldClaim?:number; review?:import("./review.ts").Review; frozen?:number; board:number[]; pieces:(number|null)[]; score:number; turn:number; over:boolean; adaptive?:boolean; streak?:number; protection?:number; protectedMove?:boolean };
 export type TrainingMode='endless'|'score'|'time';
 export const CLEAR_BONUS=50,ALL_CLEAR_BONUS=500;
 export function soloFinished(game:Game,mode:TrainingMode,target:number,timeExpired=false){return game.over||(mode==='time'?timeExpired:mode==='score'&&game.score>=target);}
@@ -50,14 +50,16 @@ export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:nu
  const clearBonus=cleared.length?CLEAR_BONUS:0,allClearBonus=allClear?ALL_CLEAR_BONUS:0;
  const lines=rows.length+cols.length;
  const reserve=game.protection??0;
- const protection=lines?reserve+lines-1:Math.max(0,reserve-1);
- const streak=lines?(game.streak??0)+1:reserve?(game.streak??0):0;
+ // The last shield still covers this placement, even when the new balance is zero.
+ const protectedMove=lines===0&&reserve>0;
+ const protection=reserve+Math.max(0,lines-1)-Number(protectedMove);
+ const streak=lines?(game.streak??0)+1:protectedMove?(game.streak??0):0;
  const streakBonus=lines?Math.min(100,(streak-1)*10):0;
  const collected=gold&&cleared.includes(gold.cell)?gold:null;
  const bonus=(collected?200:0)+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus+streakBonus;
  const frozen=game.frozen??0;
  const gained=SHAPES[shape].length+(frozen?Math.floor(bonus/2):bonus);
- return {goldCell:gold?.cell,goldBonus:collected?(frozen?100:200):0,game:{...game,...(collected?{goldClaim:collected.wave}:{}),...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak,protection},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
+ return {goldCell:gold?.cell,goldBonus:collected?(frozen?100:200):0,game:{...game,...(collected?{goldClaim:collected.wave}:{}),...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak,protection,protectedMove},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
 }
 export function freezeRival(game:Game,placement:Placement){
  const lines=placement.rows.length+placement.cols.length;

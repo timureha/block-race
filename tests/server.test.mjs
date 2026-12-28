@@ -325,3 +325,27 @@ test('cooperative drag transmits the authoritative shape and validates figure co
 test('duel ends immediately when the player without moves is behind',()=>{
  const db=new DatabaseSync(':memory:');let now=10000;try{const api=createRoomService(db,()=>now),code=api('POST',a,{action:'create',mode:'time',duration:120}).body.code;api('POST',b,{action:'join',code});now=15000;const raw=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);raw.players[0].game.over=true;raw.players[0].game.score=3;raw.players[1].game.score=4;raw.players[1].game.pieces=[0,0,0];db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(raw),code);const result=api('POST',b,{action:'move',code,slot:0,x:0,y:0,score:4});assert.equal(result.status,200);assert.equal(result.body.finished,true);assert.equal(result.body.winner,'you');assert.equal(result.body.end,now);assert.equal(api('GET',a,{code}).body.winner,'opponent');}finally{db.close()}
 });
+
+test('last protection preserves the streak through a server refresh, a rejected move and the next clear',()=>{
+ const {db,api,code,advance}=setup();
+ try{
+  api('POST',b,{action:'join',code});advance(5000);
+  const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+  const game=room.players[0].game;
+  game.pieces=[3,0,0];game.streak=2;
+  game.board.fill(1,1,8);game.board.fill(1,9,16);game.board.fill(2,17,23);
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
+  const place=(slot,x,y,score)=>api('POST',a,{action:'move',code,slot,x,y,score});
+  const read=()=>api('GET',a,{code}).body.players[0].game;
+  assert.equal(place(0,0,0,0).status,200);
+  assert.equal(read().protection,1);
+  assert.equal(place(1,7,7,0).status,409);
+  assert.equal(read().protection,1);
+  assert.equal(place(1,7,7,373).status,200);
+  const saved=read();
+  assert.equal(saved.streak,3);assert.equal(saved.protection,0);assert.equal(saved.protectedMove,true);
+  assert.equal(place(2,7,2,374).status,200);
+  assert.equal(read().score,555);assert.equal(read().streak,4);assert.equal(read().protectedMove,false);
+  assert.equal(read().protection,0);
+ }finally{db.close()}
+});

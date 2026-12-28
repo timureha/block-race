@@ -23,19 +23,15 @@ if(!manifest.includes('android:versionCode="'+code+'"')||!manifest.includes('and
 run(process.execPath,'scripts/embed-block-textures.mjs');
 run(process.execPath,'node_modules/typescript/bin/tsc','--noEmit');
 run(process.execPath,'node_modules/vite/bin/vite.js','build');
+run(process.execPath,'scripts/android-update.mjs');
 fs.cpSync('dist',out('assets'),{recursive:true,filter:f=>!f.endsWith('.apk')});
-// Use the system font offline. Skip the website's remote font request entirely.
-for(const filename of fs.readdirSync(out('assets/assets')).filter(n=>n.endsWith('.css'))){
- const css=out('assets/assets/'+filename);
- fs.writeFileSync(css,fs.readFileSync(css,'utf8').replace(/@import "https:\/\/fonts\.googleapis\.com\/[^"]*";/g,''));
-}
 fs.cpSync('android/res',out('res'),{recursive:true});
 fs.copyFileSync('public/icon-512.png',out('res/drawable/icon.png'));
 for(const d of ['src','classes','dex'])fs.mkdirSync(out(d));
 const aapt=join(bt,'aapt2.exe');
 run(aapt,'compile','--dir',out('res'),'-o',out('res.zip'));
 run(aapt,'link','-o',out('game.apk'),'-I',api,'--manifest','android/AndroidManifest.xml','--java',out('src'),out('res.zip'));
-run(java('javac'),'-encoding','UTF-8','--release','11','-classpath',api,'-d',out('classes'),'android/Game.java','android/Reminder.java',out('src/com/timureha/blockrace/R.java'));
+run(java('javac'),'-encoding','UTF-8','--release','11','-classpath',api,'-d',out('classes'),'android/Game.java','android/Updates.java','android/Reminder.java',out('src/com/timureha/blockrace/R.java'));
 run(java('jar'),'cf',out('game.jar'),'-C',out('classes'),'.');
 run(java('java'),'-cp',join(bt,'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',api,'--output',out('dex'),out('game.jar'));
 run(java('jar'),'uf',out('game.apk'),'-C',out('dex'),'classes.dex','-C',tmp,'assets');

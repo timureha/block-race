@@ -1,4 +1,5 @@
 type Native={
+ gameReady?():void;checkGame?():void;gameStatus?():string;applyGame?():void;
  version():number; haptics():boolean; pulse(pattern:number):void;
  permitted():boolean; ask():void; daily(on:boolean):void;
  notifyGame(key:string,text:string):void; download():void;

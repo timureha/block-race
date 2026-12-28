@@ -12,11 +12,44 @@ import java.io.*;
 public class Game extends Activity {
  static final String SITE="https://block-race-5mwu.onrender.com/";
  WebView page;
+ static final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
+ Updates updates;
+ volatile boolean mounted,dead;
+ volatile String updateStatus="idle";
+ long lastCheck;
+ void publishStatus(String status){
+  updateStatus=status;
+  runOnUiThread(()->{
+   if(!dead)page.evaluateJavascript("window.dispatchEvent(new Event('game-update'))",null);
+  });
+ }
+ void check(boolean force){
+  if(dead||!mounted||updates.pending||"checking".equals(updateStatus))return;
+  long now=SystemClock.elapsedRealtime();
+  if(!force&&lastCheck>0&&now-lastCheck<60000)return;
+  lastCheck=now;
+  publishStatus("checking");
+  io.execute(()->{
+   try{
+    updates.check();
+    publishStatus(updates.pending?"pending":"current");
+   }catch(IOException|RuntimeException e){publishStatus("offline");}
+  });
+ }
+ protected void onResume(){
+  super.onResume();
+  if(mounted){
+   if(updates.pending)page.evaluateJavascript("window.dispatchEvent(new Event('game-resume'))",null);
+   else check(false);
+  }
+ }
  boolean trusted(Uri u){return u.toString().startsWith(SITE);}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);
   getSystemService(NotificationManager.class).createNotificationChannel(
     new NotificationChannel(Reminder.CHANNEL,"Block Race",NotificationManager.IMPORTANCE_DEFAULT));
+  int code=new Bridge().version();
+  updates=new Updates(new File(getFilesDir(),"game-"+code),path->getAssets().open(path),Updates.web(SITE));
   page=new WebView(this);
   page.setBackgroundColor(0xff101311);
   WebSettings s=page.getSettings();
@@ -49,7 +82,15 @@ public class Game extends Activity {
       Map<String,String> headers=new HashMap<>();
       headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'");
       headers.put("Cache-Control","no-store");
-      return new WebResourceResponse(type==null?"application/octet-stream":type,"UTF-8",200,"OK",headers,getAssets().open(file));
+      InputStream stream=updates.open(file);
+      // Keep assets byte-identical to the site for delta checks, but skip remote fonts offline.
+      if(file.endsWith(".css")){
+       String css=new String(Updates.read(stream,8388608),java.nio.charset.StandardCharsets.UTF_8);
+       int end=css.indexOf("\";");
+       if(end>=0&&css.startsWith("@import \"https://fonts.googleapis.com/"))css=css.substring(end+2);
+       stream=new ByteArrayInputStream(css.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      }
+      return new WebResourceResponse(type==null?"application/octet-stream":type,"UTF-8",200,"OK",headers,stream);
      }catch(IOException ignored){}
     }
     return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",null,new ByteArrayInputStream(new byte[0]));
@@ -64,7 +105,14 @@ public class Game extends Activity {
     v.setPadding(a.left,a.top,a.right,a.bottom);return insets;
    });
   }
-  page.loadUrl(SITE);
+  io.execute(()->{
+   try{updates.start();}catch(IOException|RuntimeException ignored){updates.current="";updates.trial=false;}
+   runOnUiThread(()->{
+    if(dead)return;
+    page.loadUrl(SITE);
+    if(updates.trial)page.postDelayed(()->{if(!dead&&!mounted)recreate();},45000);
+   });
+  });
  }
  public void onWindowFocusChanged(boolean focus){
   super.onWindowFocusChanged(focus);
@@ -73,7 +121,7 @@ public class Game extends Activity {
   else page.setSystemUiVisibility(5894);
  }
  protected void onPause(){CookieManager.getInstance().flush();super.onPause();}
- protected void onDestroy(){page.destroy();super.onDestroy();}
+ protected void onDestroy(){dead=true;page.destroy();super.onDestroy();}
  public void onBackPressed(){
   page.evaluateJavascript("(function(){const b=document.querySelector('.modal .close');if(b){b.click();return true}return false})()",r->{if(!"true".equals(r))moveTaskToBack(true);});
  }
@@ -82,6 +130,21 @@ public class Game extends Activity {
   if(code==8)page.evaluateJavascript("window.dispatchEvent(new Event('android-permission'))",null);
  }
  public class Bridge{
+  @JavascriptInterface public void gameReady(){
+   runOnUiThread(()->{
+    if(dead||mounted)return;
+    mounted=true;
+    io.execute(()->{
+     try{updates.ready();}catch(IOException ignored){}
+     runOnUiThread(()->check(false));
+    });
+   });
+  }
+  @JavascriptInterface public void checkGame(){runOnUiThread(()->check(true));}
+  @JavascriptInterface public String gameStatus(){return updateStatus;}
+  @JavascriptInterface public void applyGame(){
+   runOnUiThread(()->{if(!dead&&updates.pending&&mounted){mounted=false;recreate();}});
+  }
   @JavascriptInterface public int version(){
    try{return getPackageManager().getPackageInfo(getPackageName(),0).versionCode;}catch(Exception e){return 0;}
   }

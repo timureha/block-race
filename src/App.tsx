@@ -1,3 +1,4 @@
+import {android} from './android';
 import {vibrate} from './Haptics';
 import {flyCoins} from './coinFlight';
 import {TeamOverview,TeamWatch} from './TeamOverview';
@@ -491,6 +492,21 @@ export default function Home(){
 
 
 
+ useEffect(()=>{
+  if(!android?.gameReady)return;
+  android.gameReady();
+  const check=()=>android?.checkGame?.();
+  window.addEventListener('online',check);
+  const timer=setInterval(()=>{if(!document.hidden)check()},15*60*1000);
+  return()=>{clearInterval(timer);window.removeEventListener('online',check)};
+ },[]);
+ useEffect(()=>{
+  if(!android?.applyGame||room||modal||searching||busy||drag||finished)return;
+  if(started&&(!endless||readEndless()?.game.score!==game.score))return;
+  const apply=()=>android?.applyGame?.();
+  window.addEventListener('game-resume',apply);
+  return()=>window.removeEventListener('game-resume',apply);
+ },[room,modal,searching,busy,drag,finished,started,endless,game.score]);
  return <main className="compact-app"><header><a className="brand" href="/" onClick={e=>{if(room){e.preventDefault();setModal('leave')}}}><span className="brand-icon"><Blocks size={25}/></span>block<span>race</span><small>ONLINE</small></a><div className="header-right"><button className="rating-badge" aria-label="Таблица лидеров по рейтингу" onClick={()=>setModal('leaderboard')}><Trophy size={17}/>{rating?.rating??'…'}</button><span className="tag">Блоки. Скорость. Победа.</span><button className="icon" aria-label={sound?'Выключить звук':'Включить звук'} onClick={toggleSound}>{sound?<Volume2 size={20}/>:<VolumeX size={20}/>}</button><button className="icon" aria-label="Статистика и история" title="Статистика и история" onClick={()=>setModal('stats')}><Trophy size={18}/></button>{id&&<SharedProfile viewer={id} countdown={countdown}/>}<BellButton id={id} open={modal==='inbox'} click={()=>setModal('inbox')}/><button className="avatar" data-frame={wallet.frame} onClick={()=>setModal('profile')} aria-label="Профиль и имя игрока">{name[0]?.toUpperCase()}</button></div></header>
  <nav className="game-nav" aria-label="Управление игрой"><button className="nav-button mode-nav-button" aria-label="Режимы" title="Режимы" onClick={()=>setModal('menu')}><Blocks size={17}/><span>Режимы</span></button><Lobby activity={finished?'':!room?'solo':room.bot?'bot':room.dailyDate?'daily':room.coop?'coop':room.teamBattle?'team':room.race?'race':room.ranked?'ranked':room.attack||room.gold?'attack':'create'} id={id} name={name} available={!room||room.finished} switching={busy} onPrepareInvitation={prepareInvitation} roomCode={code} inviteRoom={room?.isHost&&!room.dailyDate&&!room.finished&&room.start===null&&room.players.length<(room.botSize??((room.race||room.teamBattle||room.coop)?10:2))?room:undefined} open={modal==='online'} onOpen={()=>setModal('online')} onClose={()=>setModal('')} onNotice={setToast} onMatch={enterInvitedMatch} onSearching={setSearching} onPrepareSearch={prepareSearch}/><QuestButton tasks={tasks} open={()=>{cancelDrag();setModal('quests')}}/><button className="nav-button" aria-label="Настройки управления" title="Настройки управления" onClick={()=>{cancelDrag();setModal('controls')}}><SlidersHorizontal size={18}/></button><button className="nav-button" aria-label="Как играть" onClick={()=>setModal('rules')}><CircleHelp size={18}/></button>{code&&!room?.dailyDate&&<button className="nav-button" aria-label="Скопировать ссылку на комнату" onClick={copy}><Copy size={17}/></button>}<MobileBalance value={wallet.balance} open={compact=>{cancelDrag();setModal(compact?'balance':'shop')}}/></nav>
  <div className="arena">

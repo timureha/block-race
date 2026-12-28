@@ -65,3 +65,4 @@ body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
  --block-blue:url("./supernova/blue.png");
  --block-red:url("./supernova/red.png");
 }
+.apk-install{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;background:var(--lime);color:#15200e!important;border-radius:14px;padding:8px 12px;font-size:14px;font-weight:800;text-decoration:none;margin:10px 0}

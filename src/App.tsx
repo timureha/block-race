@@ -106,6 +106,19 @@ export default function Home(){
  const [dailyInfo,setDailyInfo]=useState<{day:string;own:{score:number;finished:boolean;rank:number;code?:string}|null;leaders:{name:string;score:number;finished:number}[]}|null>(null);
  const [ping,setPing]=useState<number|null>(null);
  const [rating,setRating]=useState<RatingProfile|null>(null),[joinInfo,setJoinInfo]=useState<{target:number;mode:MatchMode;duration:number}|null>(null);
+ useEffect(()=>{
+  if(!id)return;
+  function show(view:string){
+   if(view==='daily')openMode('daily');
+   if(view==='stats'||view==='inbox')setModal(view);
+   if(view==='invite')window.dispatchEvent(new Event('show-invite'));
+  }
+  const link=new URL(location.href),view=link.searchParams.get('alert');
+  if(view){link.searchParams.delete('alert');history.replaceState(null,'',link);show(view)}
+  const receive=(e:MessageEvent)=>show(e.data?.open);
+  navigator.serviceWorker?.addEventListener('message',receive);
+  return()=>navigator.serviceWorker?.removeEventListener('message',receive);
+ },[id,room,searching]);
  function openMode(next:string){if(searching){setToast('Сначала отмени поиск во вкладке «Онлайн»');setModal('online');return;}if(room&&!room.finished){setPendingMode(next);setModal('leave');return;}setModal(next)}
  async function refreshRating(profileName=name){try{const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body:JSON.stringify({action:'profile',details:true,name:profileName})});if(r.ok)setRating(await r.json() as RatingProfile);}catch{}}
  useEffect(()=>{if(id)void refreshRating()},[id,room?.finished]);

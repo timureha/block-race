@@ -39,6 +39,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
  },[viewer,player.publicId,attempt]);
  const social=useSocial();
  const relation=social.contacts.find(c=>c.publicId===player.publicId);
+ const offlineInvite=!!(relation?.sent&&relation.received&&relation.push);
  const saved=!!relation?.sent;
  const online=social.players.find(p=>p.friendId===player.publicId);
  const [message,setMessage]=useState('');
@@ -70,7 +71,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
    </button>}
    {online&&<small>{activities[online.activity??'']??'Онлайн'}</small>}
    {message&&<p role="status">{message}</p>}
-   {versus&&<button className="primary" disabled={!online?.available||!social.invite} onClick={()=>{close();social.invite?.(player.publicId)}}>{!online?'Не в сети':!online.available?'Игрок занят':!social.invite?'Приглашения недоступны':'Пригласить в матч'}</button>}
+   {versus&&<button className="primary" disabled={!(online?.available??offlineInvite)||!social.invite} onClick={()=>{close();social.invite?.(player.publicId)}}>{!online?offlineInvite?'Пригласить офлайн':'Не в сети':!online.available?'Игрок занят':!social.invite?'Приглашения недоступны':'Пригласить в матч'}</button>}
    <FriendList viewer={viewer} friends={data.friends}/>
    {versus&&<section className="versus-score"><b>Ваши дуэли</b>{versus.matches?<p>Твои победы — {versus.wins} · Поражения — {versus.losses} · Ничьи — {versus.draws}</p>:<p>Вы ещё не играли друг против друга.</p>}</section>}
    <h3>Достижения · {earned.length} / {badges.length}</h3>

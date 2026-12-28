@@ -4,6 +4,15 @@ import {useSocial,friendship,activities} from './friends';
 import {PlayerLink} from './PlayerLink';
 import {enabled,inbox,read,write} from './notifications';
 
+import {all,labels,preferences,registration,remote,syncPush,type Category} from './push';
+
+type Install=Event&{prompt:()=>Promise<void>};
+let install:Install|null=null;
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();install=event as Install;window.dispatchEvent(new Event('install-ready'));
+});
+window.addEventListener('appinstalled',()=>{install=null;window.dispatchEvent(new Event('install-ready'))});
+
 export function ModeCount({mode}:{mode:string}){
  const {players}=useSocial();
  const n=players.filter(p=>mode==='duels'?['create','bot','attack','ranked'].includes(p.activity??''):mode===p.activity).length;
@@ -11,6 +20,15 @@ export function ModeCount({mode}:{mode:string}){
 }
 
 export function BellButton({id,open,click}:{id:string;open:boolean;click:()=>void}){
+ useEffect(()=>{
+  if(!id)return;
+  void registration().catch(()=>{});
+  const update=()=>{if(enabled())void syncPush(id,true).catch(()=>{})};
+  update();
+  const timer=setInterval(update,15*60000);
+  window.addEventListener('online',update);
+  return()=>{clearInterval(timer);window.removeEventListener('online',update)};
+ },[id]);
  const [unread,setUnread]=useState(0);
  useEffect(()=>{
   function update(){
@@ -26,25 +44,42 @@ export function BellButton({id,open,click}:{id:string;open:boolean;click:()=>voi
 export function Inbox({id,daily}:{id:string;daily:()=>void}){
  const {contacts}=useSocial();
  const [on,setOn]=useState(enabled),[message,setMessage]=useState('');
+ const [types,setTypes]=useState(preferences),[busy,setBusy]=useState(false);
  const [,refresh]=useState(0);
  useEffect(()=>{
   const update=()=>refresh(n=>n+1);
   window.addEventListener('inbox-update',update);
-  return()=>window.removeEventListener('inbox-update',update);
+  window.addEventListener('install-ready',update);
+  return()=>{window.removeEventListener('inbox-update',update);window.removeEventListener('install-ready',update)};
  },[]);
- async function toggle(){
+ async function save(next:Category[]){
+  setBusy(true);setMessage('');
   try{
-   if(on){write('block-alerts',false);setOn(false);setMessage('');return}
+   await syncPush(id,true,next);write('push-types',next);setTypes(next);
+   setMessage('Настройки сохранены');
+  }catch{setMessage('Не удалось сохранить настройки. Проверь подключение.')}
+  finally{setBusy(false)}
+ }
+ async function toggle(){
+  setBusy(true);
+  try{
+   if(on){write('block-alerts',false);setOn(false);setMessage('');await syncPush(id,false);return}
    if(!('Notification' in window)){setMessage('Браузер не поддерживает уведомления');return}
    const permission=await Notification.requestPermission();
    if(permission!=='granted'){setMessage('Разреши уведомления в настройках сайта');return}
-   write('block-alerts',true);setOn(enabled());setMessage('');
-  }catch{setMessage('Уведомления недоступны в этом браузере')}
+   write('block-alerts',true);setOn(enabled());setMessage('');await syncPush(id,true);setMessage('Уведомления подключены');
+  }catch{setMessage(enabled()?'Пока доступны только уведомления открытой вкладки. Попробуй подключиться снова.':'Не удалось обновить подписку. Проверь разрешения браузера.')}
+  finally{setBusy(false)}
  }
  const items=inbox(id),requests=contacts.filter(c=>c.received&&!c.sent);
  return <><h2>Уведомления</h2>
-  <button className="secondary" onClick={toggle}>{on?'Выключить уведомления браузера':'Включить уведомления браузера'}</button>
-  <p>{message||'Оповещения работают, пока сайт открыт и браузер обновляет вкладку.'}</p>
+  <button className="secondary" disabled={busy} onClick={toggle}>{on?'Выключить уведомления браузера':'Включить уведомления браузера'}</button>
+  <p role="status">{busy?'Обновляем подписку…':message||(on&&remote?'Уведомления работают и при закрытой вкладке.':'Разреши уведомления, чтобы получать приглашения вне игры.')}</p>
+  {on&&<details className="social-list"><summary>Какие уведомления получать</summary>
+   <div className="push-types">{all.map(t=><label key={t}><input type="checkbox" disabled={busy} checked={types.includes(t)} onChange={()=>save(types.includes(t)?types.filter(v=>v!==t):[...types,t])}/>{labels[t]}</label>)}</div>
+   {!remote&&<button disabled={busy} onClick={()=>save(types)}>Подключить заново</button>}
+  </details>}
+  {!matchMedia('(display-mode: standalone)').matches&&(install?<button className="secondary" onClick={()=>{void install?.prompt();install=null;refresh(n=>n+1)}}>Установить Block Race</button>:<details className="social-list"><summary>Как установить игру</summary><p>На iPhone и iPad открой игру в Safari, нажми «Поделиться» → «На экран Домой». Запусти игру с иконки и включи уведомления. На Android или компьютере выбери «Установить приложение» в меню браузера, если доступно.</p></details>)}
   {requests.length>0&&<h3>Заявки в друзья</h3>}
   {requests.map(p=><article className="notice" key={p.publicId}><PlayerLink viewer={id} player={p}/>
    <div className="targets"><button className="chosen" onClick={()=>friendship(id,p.publicId,true)}>Принять</button><button onClick={()=>friendship(id,p.publicId,false)}>Отклонить</button></div></article>)}

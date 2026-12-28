@@ -1,3 +1,4 @@
+import {badges as badgeList} from '../src/badges.ts';
 import {rankedPrize,winRun} from '../src/streaks.ts';
 import {publicId} from './publicId.ts';
 import {goldAt} from '../src/gold.ts';
@@ -9,10 +10,10 @@ function liveBoard({review,...game}:Game){return game}
 export type Player={activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
-export function createRoomService(db:DatabaseSync,now=Date.now){
+export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./push.ts').Sender){
  db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, created INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS rooms_created ON rooms(created)');
  db.exec('CREATE TABLE IF NOT EXISTS ratings (id TEXT PRIMARY KEY, rating INTEGER NOT NULL DEFAULT 1000, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, draws INTEGER NOT NULL DEFAULT 0)');
  if(!(db.prepare('PRAGMA table_info(ratings)').all() as {name:string}[]).some(c=>c.name==='name')){
@@ -113,11 +114,24 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
   return winRun(rows as Iterable<{ended:number;result:string}>);
  }
  function historyMode(room:Room){return room.dailyDate?'daily':room.coop?'coop':room.teamBattle?'team':room.race?'race':room.gold?(room.attack?'mixed':'gold'):room.attack?'attack':room.ranked?'ranked':'friendly';}
- function archiveRoom(code:string,room:Room){if(room.start===null)return;storeReplay(code,room);const mode=historyMode(room),round=room.round??1,ended=room.end??now();for(const p of room.players){if(!room.finished&&!p.left)continue;const place=room.race?racePlace(room,p):null,opponentScore=room.teamBattle?teamScores(room)[p.team===0?1:0]:room.players.filter(q=>q.id!==p.id).reduce((max,q)=>Math.max(max,q.game.score),0);const result=p.left&&!room.finished?'left':room.coop||room.dailyDate?'finished':room.race?place===1?'win':'place':room.teamBattle?room.winnerTeam===null?'draw':room.winnerTeam===p.team?'win':'loss':room.winner===null?'draw':room.winner===p.id?'win':'loss';db.prepare('INSERT OR IGNORE INTO match_history(code,round,id,mode,score,opponent_score,place,players,result,ended,reason) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(code,round,p.id,mode,p.game.score,opponentScore,place,room.players.length,result,ended,room.endReason??null);}}
+ function archiveRoom(code:string,room:Room,alerts: (()=>void)[]){if(room.start===null)return;storeReplay(code,room);const mode=historyMode(room),round=room.round??1,ended=room.end??now();for(const p of room.players){if(!room.finished&&!p.left)continue;const place=room.race?racePlace(room,p):null,opponentScore=room.teamBattle?teamScores(room)[p.team===0?1:0]:room.players.filter(q=>q.id!==p.id).reduce((max,q)=>Math.max(max,q.game.score),0);const result=p.left&&!room.finished?'left':room.coop||room.dailyDate?'finished':room.race?place===1?'win':'place':room.teamBattle?room.winnerTeam===null?'draw':room.winnerTeam===p.team?'win':'loss':room.winner===null?'draw':room.winner===p.id?'win':'loss';const inserted=db.prepare('INSERT OR IGNORE INTO match_history(code,round,id,mode,score,opponent_score,place,players,result,ended,reason) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(code,round,p.id,mode,p.game.score,opponentScore,place,room.players.length,result,ended,room.endReason??null);
+ if(inserted.changes&&room.finished&&!room.dailyDate&&!p.left&&send){
+  const label=room.race?place+' место':result==='win'?'Победа':result==='loss'?'Поражение':result==='draw'?'Ничья':'Матч завершён';
+  if(result==='win'){
+   const wins=streak(p.id).wins.length;
+   for(const i of [wins===3?6:wins===5?7:-1,room.ranked&&streak(p.id,true).wins.length===3?8:-1]){
+    if(i<0)continue;
+    const mask=1<<i;
+    if(db.prepare('UPDATE public_profiles SET badges=badges | ? WHERE id=? AND (badges & ?)=0').run(mask,p.id,mask).changes)
+     alerts.push(()=>send(p.id,'badge','Получено достижение «'+badgeList[i][0]+'»','badge-'+i));
+   }
+  }
+  alerts.push(()=>send(p.id,'result',label+' · '+p.game.score+' очк.','result-'+code+'-'+round));
+ }}}
  function playerHistory(id:string){const rows=db.prepare('SELECT code,round,mode,score,opponent_score AS opponentScore,place,players,result,ended,reason,EXISTS(SELECT 1 FROM match_replays r WHERE r.code=match_history.code AND r.round=match_history.round) AS replay FROM match_history WHERE id=? ORDER BY ended DESC,code DESC,round DESC LIMIT 50').all(id);const totals=db.prepare("SELECT COUNT(*) AS matches,COALESCE(SUM(score),0) AS totalScore,COALESCE(MAX(score),0) AS bestScore,COALESCE(SUM(result='win'),0) AS wins,COALESCE(SUM(result='loss'),0) AS losses,COALESCE(SUM(result='draw'),0) AS draws FROM match_history WHERE id=?").get(id);const modes=db.prepare('SELECT mode,COUNT(*) AS matches FROM match_history WHERE id=? GROUP BY mode').all(id);const participants=db.prepare('SELECT name,publicId FROM match_history JOIN ratings USING(id) JOIN public_profiles USING(id) WHERE code=? AND round=? AND id<>? ORDER BY name');
   const history=rows.map(row=>({...row,participants:participants.all(row.code,row.round,id)}));
   return {totals,modes,history};}
- for(const row of db.prepare('SELECT code,data FROM rooms').all() as {code:string;data:string}[]){try{const room=JSON.parse(row.data) as Room;if(room.finished||room.players.some(p=>p.left))archiveRoom(row.code,room);}catch{}}
+ for(const row of db.prepare('SELECT code,data FROM rooms').all() as {code:string;data:string}[]){try{const room=JSON.parse(row.data) as Room;if(room.finished||room.players.some(p=>p.left))archiveRoom(row.code,room,[]);}catch{}}
  function saveRoom(code:string,room:Room){
   db.exec('BEGIN IMMEDIATE');
   try{
@@ -131,8 +145,8 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
      room.ratingDeltas.push(rating-before.rating);room.ratingAfter.push(rating);
     }room.rated=true;
    }
-   recordCoop(room);archiveRoom(code,room);if(room.dailyDate)db.prepare('UPDATE daily_runs SET score=?,finished=? WHERE code=?').run(room.players[0].game.score,Number(room.finished),code);db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);if(prior&&(prior.round??1)!==(room.round??1))db.prepare('UPDATE rooms SET created=? WHERE code=?').run(now(),code);db.exec('COMMIT');
-   schedule(code,room);
+   const alerts:(()=>void)[]=[];recordCoop(room);archiveRoom(code,room,alerts);if(room.dailyDate)db.prepare('UPDATE daily_runs SET score=?,finished=? WHERE code=?').run(room.players[0].game.score,Number(room.finished),code);db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);if(prior&&(prior.round??1)!==(room.round??1))db.prepare('UPDATE rooms SET created=? WHERE code=?').run(now(),code);db.exec('COMMIT');
+   alerts.forEach(fn=>queueMicrotask(fn));schedule(code,room);
   }catch(e){db.exec('ROLLBACK');throw e;}
  }
  const clean=db.prepare('DELETE FROM rooms WHERE created < ?');
@@ -177,11 +191,29 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
   }
   return true;
  }
+ const warnings=new Map<string,ReturnType<typeof setTimeout>>();
+ const warned=new Map<string,number>();
  const timers=new Map<string,ReturnType<typeof setTimeout>>();
  function schedule(code:string,room:Room){
   if(now!==Date.now)return;
   clearTimeout(timers.get(code));timers.delete(code);
-  const due=Math.min(...room.players.map(p=>deadline(room,p)??Infinity));
+  clearTimeout(warnings.get(code));warnings.delete(code);
+  const end=!room.finished&&room.mode==='time'&&room.start!==null?room.start+(room.duration??60)*1000:Infinity;
+  const due=Math.min(end,...room.players.map(p=>deadline(room,p)??Infinity));
+  if(room.finished)warned.delete(code);
+  if(send){
+   const next=Math.min(...room.players.map(p=>deadline(room,p)??Infinity).filter(t=>t>now()&&t-30000<end&&t>(warned.get(code)??0)));
+   if(Number.isFinite(next)){
+    const alarm=setTimeout(()=>{
+     warnings.delete(code);
+     if(!db.isOpen||now()>=Math.min(next,end))return;
+     warned.set(code,next);
+     for(const p of room.players)if(deadline(room,p)===next)send(p.id,'idle','Вы ещё тут? Подтверди присутствие в игре.','idle-'+code+'-'+next,Math.max(1,Math.floor((next-now())/1000)));
+     schedule(code,room);
+    },Math.max(1,next-30000-now()));
+    alarm.unref();warnings.set(code,alarm);
+   }
+  }
   if(!Number.isFinite(due))return;
   const timer=setTimeout(()=>{
    timers.delete(code);
@@ -216,7 +248,9 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
      const last=db.prepare('SELECT at FROM friend_events WHERE recipient=? AND actor=? ORDER BY seq DESC LIMIT 1').get(peer,id);
      if(last&&now()-Number(last.at)<30000&&!reverse&&!db.prepare('SELECT 1 FROM follows WHERE owner=? AND peer=?').get(id,peer))throw new ApiError('Повтори заявку через 30 секунд',429);
      if(db.prepare('INSERT OR IGNORE INTO follows VALUES (?,?)').run(id,peer).changes){
-      db.prepare('INSERT INTO friend_events(recipient,actor,at,mutual) VALUES (?,?,?,?)').run(peer,id,now(),Number(!!reverse));
+      const at=now();const event=db.prepare('INSERT INTO friend_events(recipient,actor,at,mutual) VALUES (?,?,?,?)').run(peer,id,at,Number(!!reverse));
+      const actor=db.prepare('SELECT name FROM ratings WHERE id=?').get(id);
+      send?.(peer,'friend',(reverse?'Теперь вы друзья · ':'Заявка в друзья · ')+actor?.name,'friend-'+event.lastInsertRowid+'-'+at);
       db.prepare('DELETE FROM friend_events WHERE recipient=? AND seq NOT IN (SELECT seq FROM friend_events WHERE recipient=? ORDER BY seq DESC LIMIT 50)').run(peer,peer);
      }
     }else{
@@ -229,7 +263,10 @@ export function createRoomService(db:DatabaseSync,now=Date.now){
     const {endlessBest,badges}=input;
     if(typeof endlessBest!=='number'||!Number.isSafeInteger(endlessBest)||endlessBest<0||typeof badges!=='number'||!Number.isInteger(badges)||badges<0||badges>1023)throw new ApiError('Некорректный прогресс');
     profile(id);
+    const previous=Number(db.prepare('SELECT badges FROM public_profiles WHERE id=?').get(id)?.badges??0);
+    const freshBits=badges&~previous&Number(input.recent??0);
     db.prepare('UPDATE public_profiles SET endlessBest=MAX(endlessBest,?),badges=badges | ? WHERE id=?').run(endlessBest,badges,id);
+    badgeList.forEach(([label],i)=>{if(freshBits&(1<<i))send?.(id,'badge','Получено достижение «'+label+'»','badge-'+i)});
     return {status:200,body:{ok:true}};
    }
    if(input.action==='profile'){

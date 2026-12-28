@@ -352,3 +352,7 @@ body .player-card .friend-action[aria-pressed=true]{color:var(--lime);border-col
 body .modal .mode-grid .mode-count{font-size:11px;margin-top:auto;color:var(--lime)}
 @media(max-width:420px){.compact-app .header-right .icon{padding:4px;min-width:26px}.compact-app .header-right{gap:2px}.compact-app .brand{gap:4px;font-size:18px}.compact-app .rating-badge{padding:5px}}
 @media(max-width:355px){.compact-app .brand-icon{display:none}.compact-app .header-right .icon{padding:2px}}
+
+.push-types{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;padding:8px 0}
+.push-types label{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;min-height:36px;cursor:pointer}
+.push-types label input[type=checkbox]{appearance:auto;width:18px;height:18px;flex:none;margin:0;padding:0;accent-color:var(--accent,#86c842)}

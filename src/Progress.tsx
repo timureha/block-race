@@ -4,18 +4,8 @@ import {combinedWins,winRun,type Run} from './streaks';
 import {readBotHistory} from './botHistory';
 import type {Placement} from './game';
 
-export const badges=[
- ['Чистый лист','Полностью очистить поле'],
- ['Перекрёсток','Убрать две линии за ход'],
- ['Конвейер','Очистить линии в трёх ходах подряд'],
- ['Первая тысяча','Набрать 1 000 в бесконечной игре'],
- ['Пять тысяч','Набрать 5 000 в бесконечной игре'],
- ['Золотая лихорадка','Успеть собрать золотую клетку'],
- ['Хет-трик','Выиграть три матча подряд'],
- ['На волне','Выиграть пять матчей подряд'],
- ['В высшей лиге','Победить трижды подряд на рейтинг'],
- ['Сложный соперник','Победить сложного бота']
-] as const;
+import {badges} from './badges';
+export {badges};
 
 export function readBotRun(id:string):Run{
  try{
@@ -47,7 +37,7 @@ export function useProgress(id:string,record:number,rating:{onlineRun:Run;ranked
  const latest=useRef('');
  useEffect(()=>{
   if(!id)return;
-  latest.current=JSON.stringify({action:'sync-progress',endlessBest:record,badges:mask});
+  latest.current=JSON.stringify({action:'sync-progress',endlessBest:record,badges:mask,recent:earned.reduce((bits,date,i)=>date&&Date.now()-date<30000?bits|(1<<i):bits,0)});
  },[id,record,mask]);
  useEffect(()=>{
   if(!id)return;

@@ -1,0 +1,14 @@
+name: Daily challenge reminder
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    if: github.repository == 'timureha/block-race' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Wake the game for the daily reminder
+        run: curl --fail --silent --show-error --retry 2 --max-time 70 https://block-race-5mwu.onrender.com/health

@@ -14,11 +14,28 @@ function setup(){
  const bkey=key(a,'Борис');beat(a,'Алиса');
  return {db,rooms,call,beat,bkey,advance(ms){now+=ms}};
 }
+test('busy players can exchange friend requests and keep invitations until they leave',()=>{
+ const s=setup();try{
+  const code=s.rooms('POST',b,{action:'create',race:true}).body.code;
+  const peer=s.beat(b,'Борис',false,code).body.players.find(p=>p.name==='Алиса');
+  const target=s.beat(a,'Алиса').body.players.find(p=>p.id===s.bkey);
+  assert.equal(target.invitable,true);
+  for(const [id,p] of [[a,target],[b,peer]])assert.equal(s.rooms('POST',id,{action:'friend',publicId:p.friendId,add:true}).status,200);
+  const i=s.call(a,{action:'invite',to:s.bkey}).body.invitations[0];
+  const accept={action:'accept',invite:i.id};
+  assert.equal(s.call(b,{...accept,checkOnly:true}).status,200);
+  assert.equal(s.call(b,accept).status,409);
+  assert.equal(s.beat(b,'Борис',false,code).body.invitations[0].status,'pending');
+  assert.equal(s.rooms('POST',b,{action:'resign',code}).status,200);
+  s.beat(b,'Борис');
+  assert.equal(s.call(b,accept).body.invitations[0].status,'accepted');
+ }finally{s.db.close()}
+});
 test('online presence expires, busy state is visible and bearer identities never leak',()=>{
  const s=setup();try{
   let state=s.beat(a,'Алиса').body;assert.equal(state.players.length,2);assert.ok(!JSON.stringify(state).includes(b));assert.ok(!JSON.stringify(state).includes(a));
   s.beat(b,'Борис',false);assert.equal(s.beat(a).body.players.find(p=>p.id===s.bkey).available,false);
-  assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,409);
+  assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,200);
   s.advance(30000);assert.deepEqual(s.beat(a).body.players,[]);
   assert.equal(s.call(a,{action:'invite',to:s.bkey}).status,409);
   assert.equal(s.call('bad',{action:'heartbeat'}).status,401);
@@ -68,7 +85,7 @@ test('competing invitations cannot place the same recipient into two games',()=>
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM rooms').get().n,1);
  }finally{s.db.close()}
 });
-test('joining another match cancels pending invitations and exposes no room codes to others',()=>{
+test('joining another match requires explicit exit before accepting and exposes no room codes to others',()=>{
  const s=setup();try{
   const i=s.call(a,{action:'invite',to:s.bkey}).body.invitations[0];
   const code=s.rooms('POST',b,{action:'create'}).body.code;

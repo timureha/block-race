@@ -183,3 +183,17 @@ test('team bots freeze opponents only and finish on combined score',()=>{
   assert.ok(!end.players[1].game.frozen&&!end.players[3].game.frozen);
  }finally{db.close()}
 });
+
+import {spectators,teamSummary} from '../src/teamStats.ts';
+test('team spectator prefers active allies and switches to rivals when needed',()=>{
+ const players=[['me',0,30],['bot',1,12],['ally',0,70],['left',1,20]].map(([id,team,score])=>({id,team,game:{score,over:id==='me'},withdrawn:id==='left'}));
+ assert.deepEqual(spectators(players,'me').map(p=>p.id),['ally','bot']);
+ const blue=teamSummary(players,0);
+ assert.equal(blue.active,1);
+ assert.deepEqual(blue.rows.map(r=>[r.percent,r.leader]),[[30,false],[70,true]]);
+ assert.equal(teamSummary(players,1).score,32);
+ players[2].game.over=true;
+ assert.deepEqual(spectators(players,'me').map(p=>p.id),['bot']);
+ players[1].game.over=true;
+ assert.deepEqual(spectators(players,'me'),[]);
+});

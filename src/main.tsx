@@ -1,9 +1,9 @@
 import {createRoot} from 'react-dom/client';
-import App from './App';
+import {prepareAccount} from './Account';
 import './styles.css';
 import './blockTextures.css';
 import './boardScale.css';
-createRoot(document.getElementById('root')!).render(<App/>);
+void prepareAccount().then(()=>import('./App')).then(({default:App})=>createRoot(document.getElementById('root')!).render(<App/>));
 
 // Keep the game at its intended scale without interfering with text editing or scrolling.
 const preventZoom=(event:Event)=>{if(event.cancelable)event.preventDefault()};

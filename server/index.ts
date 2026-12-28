@@ -6,13 +6,18 @@ import {createReadStream} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
-import {DatabaseSync} from 'node:sqlite';
+import {openStore} from './storage.ts';
+import {connectRedis} from './redis.ts';
+import {accounts} from './accounts.ts';
 import {createRoomService} from './rooms.ts';
 import {createLobbyService} from './lobby.ts';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dataDir=resolve(process.env.DATA_DIR||resolve(root,'data'));
 await mkdir(dataDir,{recursive:true});
-const db=new DatabaseSync(resolve(dataDir,'rooms.sqlite'));
+const remote=connectRedis();
+if(process.env.RENDER&&!remote)throw Error('Configure Upstash before starting on Render');
+const {db,save}=await openStore(resolve(dataDir,'rooms.sqlite'),remote,process.env.RENDER?'upgrade':false);
+const account=accounts(db,save);
 let push:Awaited<ReturnType<typeof makePush>>|undefined;
 async function connectPush(){
  try{push=await makePush(db)}
@@ -27,6 +32,9 @@ const wallet=createWallet(db,process.env.UPSTASH_REDIS_REST_URL||process.env.UPS
 }:undefined);
 setInterval(()=>void wallet.flush().catch(()=>console.warn('Coin sync delayed')),10000).unref();
 const lobbyApi=createLobbyService(roomApi,Date.now,db,send,id=>!!push?.has(id,'invite'));
+await save();
+let healthy=true;
+const timer=setInterval(()=>void save().then(()=>{healthy=true}).catch(()=>{healthy=false;console.error('Database backup delayed')}),30000);
 const remind=()=>push?.daily().catch(()=>console.warn('Daily push unavailable'));
 void remind();setInterval(remind,60000).unref();
 const dev=process.argv.includes('--dev');
@@ -37,16 +45,29 @@ const mime:Record<string,string>={'.webmanifest':'application/manifest+json','.h
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url||'/','http://localhost');
-  if(url.pathname==='/api/wallet'||url.pathname==='/api/push'||url.pathname==='/api/room'||url.pathname==='/api/lobby'){
+  const isAccount=url.pathname==='/api/account';
+  if(isAccount||url.pathname==='/api/wallet'||url.pathname==='/api/push'||url.pathname==='/api/room'||url.pathname==='/api/lobby'){
    res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
    let input:Record<string,unknown>={code:url.searchParams.get('code')};
    if(req.method==='POST'){
     if(!req.headers['content-type']?.includes('application/json')){res.writeHead(415).end(JSON.stringify({error:'Ожидается JSON'}));return;}
     const chunks:Buffer[]=[];let size=0;
-    for await(const chunk of req){size+=chunk.length;if(size>4096){res.writeHead(413).end(JSON.stringify({error:'Слишком большой запрос'}));return;}chunks.push(chunk)}
+    for await(const chunk of req){size+=chunk.length;if(size>(isAccount?2097152:4096)){res.writeHead(413).end(JSON.stringify({error:'Слишком большой запрос'}));return;}chunks.push(chunk)}
     try{input=JSON.parse(Buffer.concat(chunks).toString());if(!input||typeof input!=='object'||Array.isArray(input))throw Error()}catch{res.writeHead(400).end(JSON.stringify({error:'Неверный JSON'}));return;}
    }
    const auth=req.headers.authorization?.replace(/^Bearer /,'')||'';
+   const cookie=req.headers.cookie||'';
+   if(isAccount){
+    if(req.method!=='POST'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(403).end('{}');return}
+    const ip=process.env.RENDER?String(req.headers['x-forwarded-for']||'').split(',').pop()!.trim():req.socket.remoteAddress||'';
+    try{
+     const reply=await account.api(auth,cookie,input,ip);
+     if('cookie' in reply&&reply.cookie)res.setHeader('Set-Cookie',reply.cookie);
+     res.writeHead(reply.status).end(JSON.stringify(reply.body));
+    }catch{res.writeHead(503).end(JSON.stringify({error:'Не удалось подтвердить сохранение. Попробуй войти позже.'}))}
+    return;
+   }
+   if(!account.allowed(auth,cookie)){res.writeHead(401).end(JSON.stringify({error:'Войди в аккаунт заново'}));return}
    const result=url.pathname==='/api/wallet'?await wallet.api(auth,input):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
    if(url.pathname==='/api/room'&&input.action==='public-profile'&&result.status===200){
     const frame=await wallet.frame(String(input.publicId)).catch(()=>'none');
@@ -54,7 +75,7 @@ const server=createServer(async(req,res)=>{
    }
    res.writeHead(result.status).end(JSON.stringify(result.body));return;
   }
-  if(url.pathname==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));return;}
+  if(url.pathname==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:healthy,storage:remote?'redis-v1':'local'}));return;}
   if(vite){vite.middlewares(req,res);return;}
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405).end();return;}
   const relative=decodeURIComponent(url.pathname).replace(/^[/\\]+/,'');
@@ -72,5 +93,5 @@ server.listen(port,host,()=>{
  console.log(`Block Race: http://localhost:${port}`);
  if(host==='0.0.0.0')for(const entries of Object.values(networkInterfaces()))for(const ip of entries||[])if(ip.family==='IPv4'&&!ip.internal)console.log(`В локальной сети: http://${ip.address}:${port}`);
 });
-async function close(){server.close();await vite?.close();db.close();process.exit(0)}
+async function close(){clearInterval(timer);await new Promise<void>(resolve=>server.close(()=>resolve()));await vite?.close();await wallet.flush().catch(()=>{});await save();db.close();process.exit(0)}
 process.on('SIGINT',close);process.on('SIGTERM',close);

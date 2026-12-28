@@ -1,3 +1,4 @@
+import {connectRedis} from './redis.ts';
 import * as webpush from 'web-push';
 import {createHash} from 'node:crypto';
 import type {DatabaseSync} from 'node:sqlite';
@@ -17,15 +18,9 @@ export function validSubscription(s:any){
  }catch{return false}
 }
 export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.bind(webpush)){
- const url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
- const durable=!!(url&&token);
- if((url||token)&&(!durable||!/^https:\/\/[\w-]+\.upstash\.io\/?$/.test(url!)))throw Error('Check Upstash settings');
- async function redis(...command:string[]){
-  const response=await fetch(url!,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(command),signal:AbortSignal.timeout(6000)});
-  const data=await response.json();
-  if(!response.ok||data.error)throw Error('Redis unavailable');
-  return data.result;
- }
+ const remote=connectRedis();
+ const durable=!!remote;
+ const redis=remote!;
  db.exec('CREATE TABLE IF NOT EXISTS webpush(k TEXT PRIMARY KEY,v TEXT)');
  async function write(key:string,value?:unknown){
   if(durable)await redis(...(value?['HSET','br:push',key,JSON.stringify(value)]:['HDEL','br:push',key]));

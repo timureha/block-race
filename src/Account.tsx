@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {fields,globals,mergeData,type Data} from './accountData';
 import {syncPush} from './push';
 
@@ -13,6 +13,9 @@ async function request(action:string,id:string,args:object={}){
  const body=JSON.stringify({action,...args});
  const response=await fetch('/api/account',{method:'POST',headers:{Authorization:'Bearer '+id,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(18000),keepalive:body.length<24000});
  const result=await response.json();
+ if(response.status===401&&action!=='login'){
+  active='';login='';locked=true;warning='Сессия завершена. Войди заново.';
+ }
  if(!response.ok)throw Error(result.error||'Сервис входа недоступен');
  return result;
 }
@@ -24,14 +27,18 @@ function remember(id:string,data:Data){
  baseline=data;
  store.setItem('br-base:'+id,JSON.stringify(data));
 }
-let chain=Promise.resolve();
-function sync(){
+let chain=Promise.resolve(),saving=false;
+function sync(force=false){
  const id=active;
  chain=chain.catch(()=>{}).then(async()=>{
   if(!id||id!==current()||switching)return;
   const delta=patch(id,baseline);
-  if(!Object.keys(delta).length)return;
-  await request('sync',id,{data:delta});
+  if(!force&&!Object.keys(delta).length)return;
+  saving=true;
+  try{
+   await request('sync',id,{data:delta});
+   store.setItem('br-saved:'+id,String(Date.now()));
+  }finally{saving=false}
   if(current()===id)remember(id,{...baseline,...delta});
   warning='';
  });
@@ -51,7 +58,7 @@ export async function prepareAccount(){
   write(id,data);
   remember(id,result.data);
   login=result.login;active=id;locked=false;
-  const update=()=>void sync().catch(()=>{warning='Есть несохранённые изменения. Повторим автоматически.'});
+  const update=()=>void sync().catch(()=>{if(!locked)warning='Есть несохранённые изменения. Повторим автоматически.'});
   setInterval(update,12000);
   window.addEventListener('pagehide',update);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)update()});
@@ -70,10 +77,27 @@ function restoreGuest(){
 }
 export function Account({id,playing}:{id:string;playing:boolean}){
  const [mode,setMode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [message,setMessage]=useState(''),[status,setStatus]=useState(''),[opened,setOpened]=useState(false);
+ useEffect(()=>{
+  if(!opened)return;
+  const refresh=()=>{
+   const date=Number(store.getItem('br-saved:'+id));
+   setStatus(!login?'':saving?'Сохраняем…':Object.keys(patch(id,baseline)).length?'Есть изменения на устройстве':date?'Сохранено с этого устройства · '+new Date(date).toLocaleString('ru-RU'):'Изменений на устройстве нет');
+  };
+  refresh();const timer=setInterval(refresh,750);return ()=>clearInterval(timer);
+ },[id,opened]);
  async function run(action:string,form?:FormData){
   if(busy||playing||current()!==id)return;
-  setBusy(true);setError('');
+  setBusy(true);setError('');setMessage('');
   try{
+   if(action==='save'){
+    await sync(true);setStatus('Сохранено с этого устройства · '+new Date().toLocaleString('ru-RU'));setBusy(false);return;
+   }
+   if(action==='password'){
+    if(form!.get('next')!==form!.get('repeat'))throw Error('Новые пароли не совпадают');
+    await request('password',id,{password:form!.get('password'),next:form!.get('next')});
+    setMode('');setMessage('Пароль изменён. На остальных устройствах нужно войти заново.');setBusy(false);return;
+   }
    if(action==='logout'||action==='guest'){
     if(action==='logout')await sync();
     switching=true;
@@ -97,15 +121,26 @@ export function Account({id,playing}:{id:string;playing:boolean}){
    change(result.id);
   }catch(e){switching=false;setError(e instanceof Error?e.message:'Ошибка подключения');setBusy(false)}
  }
- return <details className="account-panel">
+ return <details className="account-panel" onToggle={e=>setOpened(e.currentTarget.open)}>
   <summary>{login?'Аккаунт · '+login:locked?'Войти заново':'Аккаунт · вход и регистрация'}</summary>
   {playing?<p>Смена профиля доступна после выхода из матча.</p>:<>
-   {login?<><p>Для игры на другом устройстве войди с тем же логином и паролем.</p><button disabled={busy} onClick={()=>void run('logout')}>Выйти из аккаунта</button></>:<>
+   {login?<><p role="status">{status}</p>
+    <div><button disabled={busy||saving} onClick={()=>void run('save')}>Сохранить сейчас</button>
+    <button disabled={busy} onClick={()=>{setMode(mode?'':'password');setError('');setMessage('')}}>{mode?'Отмена':'Сменить пароль'}</button></div>
+    {mode==='password'?<form onSubmit={e=>{e.preventDefault();void run('password',new FormData(e.currentTarget))}}>
+     <input type="hidden" name="username" value={login} autoComplete="username"/>
+     <label>Текущий пароль<input required name="password" type="password" autoComplete="current-password" maxLength={128}/></label>
+     <label>Новый пароль<input required name="next" type="password" autoComplete="new-password" minLength={10} maxLength={128} placeholder="От 10 символов"/></label>
+     <label>Повтори новый пароль<input required name="repeat" type="password" autoComplete="new-password" minLength={10} maxLength={128}/></label>
+     <small>Остальные устройства выйдут из аккаунта.</small>
+     <button disabled={busy} type="submit">Подтвердить смену</button>
+    </form>:<div><button disabled={busy} onClick={()=>void run('logout')}>Выйти из аккаунта</button></div>}
+    {message&&<p role="status">{message}</p>}</>:<>
     {!locked&&<p>Привяжи текущий прогресс к логину. Вход в другой аккаунт сохранит гостевой профиль на этом устройстве отдельно.</p>}
     <div>{!locked&&<button disabled={busy} onClick={()=>setMode('register')}>Привязать этот профиль</button>}
     <button disabled={busy} onClick={()=>setMode('login')}>Войти</button>
     {locked&&<button disabled={busy} onClick={()=>void run('guest')}>Играть как гость</button>}</div>
-    {mode&&<form onSubmit={e=>{e.preventDefault();void run(mode,new FormData(e.currentTarget))}}>
+    {(mode==='register'||mode==='login')&&<form onSubmit={e=>{e.preventDefault();void run(mode,new FormData(e.currentTarget))}}>
      <label>Логин<input required name="login" autoCapitalize="none" autoComplete="username" minLength={3} maxLength={32} placeholder="Латиница, цифры, _ или -"/></label>
      <label>Пароль<input required name="password" type="password" autoComplete={mode==='register'?'new-password':'current-password'} minLength={10} maxLength={128} placeholder="От 10 символов"/></label>
      {mode==='register'&&<small>Сохрани пароль. Восстановления по почте пока нет.</small>}

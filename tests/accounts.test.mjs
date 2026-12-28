@@ -8,6 +8,32 @@ import {accounts} from '../server/accounts.ts';
 import {openStore} from '../server/storage.ts';
 import {createRoomService} from '../server/rooms.ts';
 
+test('password change rotates session and blocks old credentials without resetting progress',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  let offline=false;
+  const service=accounts(db,async()=>{if(offline)throw Error('offline')});
+  const id='c'.repeat(48),login='test_user',password='password-old',next='password-new';
+  const call=(action,cookie='',args={})=>service.api(id,cookie,{action,...args},'ip');
+  const first=await call('register','',{login,password});
+  const other=await call('login','',{login,password});
+  assert.equal((await call('password','',{password,next})).status,401);
+  assert.equal((await call('password',first.cookie,{password:'wrong',next})).status,403);
+  assert.equal(service.allowed(id,other.cookie),true);
+  offline=true;
+  await assert.rejects(call('sync',first.cookie,{data:{'block-name':'Тест'}}),/offline/);
+  offline=false;
+  assert.equal((await call('sync',first.cookie,{data:{'block-name':'Тест'}})).body.saved,true);
+  const updated=await call('password',first.cookie,{password,next});
+  assert.equal(updated.status,200);
+  assert.equal(service.allowed(id,first.cookie),false);
+  assert.equal(service.allowed(id,other.cookie),false);
+  assert.equal(service.allowed(id,updated.cookie),true);
+  assert.equal((await call('login','',{login,password})).status,401);
+  assert.equal((await call('login','',{login,password:next})).body.data['block-name'],'Тест');
+ }finally{db.close()}
+});
+
 function mock(){
  const rows=new Map();
  async function redis(cmd,...args){

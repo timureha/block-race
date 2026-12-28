@@ -26,6 +26,33 @@ export function accounts(db:DatabaseSync,save:()=>Promise<void>){
   const ok=(body:object,sessionKey?:string)=>({status:200,body,cookie:sessionKey===undefined?undefined:
    'br_session='+sessionKey+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(sessionKey?lifetime:0)+(process.env.RENDER||process.env.NODE_ENV==='production'?'; Secure':'')});
   if(action==='status'&&!row)return ok({guest:true});
+  if(action==='password'){
+   if(!row||!valid(id,cookie))return fail('Войди в аккаунт заново',401);
+   const next=input.next;
+   if(typeof password!=='string'||password.length>128||typeof next!=='string'||next.length<10||next.length>128||password===next)
+    return fail('Новый пароль должен отличаться от текущего и содержать 10–128 символов.');
+   const bucket='change:'+id;
+   if(busy>=2||(limits.get(bucket)||0)>=8)return fail('Слишком много попыток. Попробуй позже.',429);
+   limits.set(bucket,(limits.get(bucket)||0)+1);
+   const user=db.prepare('SELECT salt,password FROM accounts WHERE id=?').get(id)!;
+   const salt=random(16),value=random();
+   busy++;
+   let key:Buffer;
+   try{
+    if(!timingSafeEqual(await derive(password,String(user.salt)),user.password as Uint8Array))return fail('Неверный текущий пароль',403);
+    key=await derive(next,salt);
+   }finally{busy--}
+   if(!valid(id,cookie))return fail('Войди в аккаунт заново',401);
+   db.exec('BEGIN IMMEDIATE');
+   try{
+    db.prepare('UPDATE accounts SET password=?,salt=? WHERE id=?').run(key,salt,id);
+    db.prepare('DELETE FROM sessions WHERE owner=?').run(id);
+    db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest(value),id,Date.now()+lifetime*1000);
+    db.exec('COMMIT');
+   }catch(e){db.exec('ROLLBACK');throw e}
+   await save();
+   return ok({changed:true},value);
+  }
   if(action==='login'||action==='register'){
    if(typeof login!=='string'||!/^[a-zA-Z0-9_-]{3,32}$/.test(login)||typeof password!=='string'||password.length<10||password.length>128)
     return fail('Логин — 3–32 латинских буквы, цифры, _ или -. Пароль — 10–128 символов.');
@@ -44,7 +71,7 @@ export function accounts(db:DatabaseSync,save:()=>Promise<void>){
     data=JSON.stringify(mergeData({},(input.data??{}) as Data));
     if(!db.prepare('INSERT OR IGNORE INTO accounts VALUES (?,?,?,?,?)').run(id,name,salt,key,data).changes)return fail('Логин или профиль уже занят',409);
    }else{
-    if(!user||!timingSafeEqual(key,user.password as Uint8Array))return fail('Неверный логин или пароль',401);
+    if(!user||db.prepare('SELECT salt FROM accounts WHERE id=?').get(user.id)?.salt!==salt||!timingSafeEqual(key,user.password as Uint8Array))return fail('Неверный логин или пароль',401);
     id=String(user.id);data=String(lookup.get(id)!.data);
    }
    const value=random();
@@ -57,7 +84,9 @@ export function accounts(db:DatabaseSync,save:()=>Promise<void>){
   if(action==='status')return ok({login:row.login,data:JSON.parse(String(row.data))});
   if(action==='sync'){
    const data=mergeData(JSON.parse(String(row.data)),(input.data??{}) as Data);
-   db.prepare('UPDATE accounts SET data=? WHERE id=?').run(JSON.stringify(data),id);
+   const serialized=JSON.stringify(data);
+   if(serialized!==row.data)db.prepare('UPDATE accounts SET data=? WHERE id=?').run(serialized,id);
+   await save();
    return ok({saved:true});
   }
   if(action==='logout'){

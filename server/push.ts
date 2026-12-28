@@ -106,5 +106,5 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
   }else return {status:400,body:{}};
   return {status:200,body:{ok:true}};
  }
- return {api,send,has,daily};
+ return {api,send,has,daily,redis:durable?redis:undefined};
 }

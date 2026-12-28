@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {coins} from './prices';
 import {notify} from './notifications';
 import {combinedWins,winRun,type Run} from './streaks';
 import {readBotHistory} from './botHistory';
@@ -28,11 +29,12 @@ export function useProgress(id:string,record:number,rating:{onlineRun:Run;ranked
   try{const saved=JSON.parse(localStorage.getItem(key)??'[]');if(Array.isArray(saved))previous=saved}catch{}
   const done=[effect?.allClear,effect&&(effect.rows.length+effect.cols.length)>=2,(effect?.game.streak??0)>=3,record>=1000,record>=5000,(effect?.goldBonus??0)>0,wins>=3,wins>=5,ranked>=3,hardWin];
   const next=badges.map((_,i)=>previous[i]||(done[i]?Date.now():0));
-  next.forEach((date,i)=>{if(date&&!previous[i])notify(id,'badge-'+i,'Получено достижение «'+badges[i][0]+'»')});
+  next.forEach((date,i)=>{if(date&&!previous[i])notify(id,'badge-'+i,'Получено достижение «'+badges[i][0]+'» · +'+coins.badge+' монет')});
   setEarned(next);
   if(next.some((t,i)=>t&&!previous[i]))try{localStorage.setItem(key,JSON.stringify(next))}catch{}
  },[id,record,effect,wins,ranked,hardWin]);
  const mask=earned.reduce((bits,date,i)=>date?bits|(1<<i):bits,0);
+ const lastSynced=useRef('');
  const lastSent=useRef('');
  const latest=useRef('');
  useEffect(()=>{
@@ -45,8 +47,9 @@ export function useProgress(id:string,record:number,rating:{onlineRun:Run;ranked
    const body=latest.current;
    if(!body||lastSent.current===id+body)return;
    lastSent.current=id+body;
+   const changed=JSON.parse(body).badges!==JSON.parse(lastSynced.current||'{}').badges;
    fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body,keepalive:true})
-    .then(r=>{if(!r.ok)lastSent.current=''}).catch(()=>{lastSent.current=''});
+    .then(r=>{if(!r.ok)lastSent.current='';else{lastSynced.current=body;if(changed&&mask)window.dispatchEvent(new Event('coins-earned'))}}).catch(()=>{lastSent.current=''});
   }
   const timer=setTimeout(sync,500),interval=setInterval(sync,15000);
   window.addEventListener('pagehide',sync);

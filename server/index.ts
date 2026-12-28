@@ -1,3 +1,4 @@
+import {createWallet} from './wallet.ts';
 import {makePush} from './push.ts';
 import {createServer} from 'node:http';
 import {readFile,mkdir,stat} from 'node:fs/promises';
@@ -20,6 +21,11 @@ async function connectPush(){
 await connectPush();
 const send:import('./push.ts').Sender=(...args)=>push?.send(...args);
 const roomApi=createRoomService(db,Date.now,send);
+const wallet=createWallet(db,process.env.UPSTASH_REDIS_REST_URL||process.env.UPSTASH_REDIS_REST_TOKEN?async(...args)=>{
+ if(!push?.redis)throw Error('Storage offline');
+ return push.redis(...args);
+}:undefined);
+setInterval(()=>void wallet.flush().catch(()=>console.warn('Coin sync delayed')),10000).unref();
 const lobbyApi=createLobbyService(roomApi,Date.now,db,send,id=>!!push?.has(id,'invite'));
 const remind=()=>push?.daily().catch(()=>console.warn('Daily push unavailable'));
 void remind();setInterval(remind,60000).unref();
@@ -31,7 +37,7 @@ const mime:Record<string,string>={'.webmanifest':'application/manifest+json','.h
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url||'/','http://localhost');
-  if(url.pathname==='/api/push'||url.pathname==='/api/room'||url.pathname==='/api/lobby'){
+  if(url.pathname==='/api/wallet'||url.pathname==='/api/push'||url.pathname==='/api/room'||url.pathname==='/api/lobby'){
    res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');
    let input:Record<string,unknown>={code:url.searchParams.get('code')};
    if(req.method==='POST'){
@@ -41,7 +47,7 @@ const server=createServer(async(req,res)=>{
     try{input=JSON.parse(Buffer.concat(chunks).toString());if(!input||typeof input!=='object'||Array.isArray(input))throw Error()}catch{res.writeHead(400).end(JSON.stringify({error:'Неверный JSON'}));return;}
    }
    const auth=req.headers.authorization?.replace(/^Bearer /,'')||'';
-   const result=url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
+   const result=url.pathname==='/api/wallet'?await wallet.api(auth,input):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
    res.writeHead(result.status).end(JSON.stringify(result.body));return;
   }
   if(url.pathname==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true}));return;}

@@ -1,0 +1,54 @@
+import {useEffect,useRef,useState} from 'react';
+import {Coins} from 'lucide-react';
+import {coins} from './prices';
+
+type Request={action:'balance'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
+export function useWallet(id:string,profile:boolean,finished:boolean,day?:string,botWin?:string){
+ const [balance,setBalance]=useState<number|null>(null);
+ const [error,setError]=useState('');
+ const seq=useRef(0);
+ async function request(body:Request){
+  const n=++seq.current;
+  const response=await fetch('/api/wallet',{method:'POST',headers:{authorization:'Bearer '+id,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+  const data=await response.json();
+  if(!Number.isSafeInteger(data.balance))throw Error();
+  if(n===seq.current){setBalance(data.balance);setError('')}
+  return {paid:response.ok&&data.ok,balance:data.balance};
+ }
+ function refresh(level?:string){
+  if(!id)return;
+  void request(level?{action:'bot-win',level}:{action:'balance'}).catch(()=>setError('Баланс недоступен'));
+ }
+ useEffect(()=>{
+  if(!id)return;
+  const update=()=>refresh();
+  update();
+  window.addEventListener('coins-earned',update);
+  window.addEventListener('online',update);
+  return()=>{window.removeEventListener('coins-earned',update);window.removeEventListener('online',update)};
+ },[id]);
+ useEffect(()=>{if(finished||day||profile)refresh(botWin)},[id,finished,day,profile,botWin]);
+ return {balance,error,refresh,request};
+}
+
+function Gold({value}:{value:number|null}){
+ return <span className="gold-amount"><Coins size={17} aria-hidden="true"/>{value?.toLocaleString('ru')??'…'}</span>
+}
+export function Wallet({wallet}:{wallet:ReturnType<typeof useWallet>}){
+ return <details className="wallet">
+  <summary>Золотые монеты <Gold value={wallet.balance}/></summary>
+  {wallet.error&&<button className="text-button" onClick={()=>wallet.refresh()}>{wallet.error} · Обновить</button>}
+  <p>Победа онлайн <b>+{coins.win}</b></p>
+  <p>Каждое достижение <b>+{coins.badge}</b></p>
+  <p>Участие в испытании дня <b>+{coins.daily}</b></p>
+  <p>Первая победа за день на каждом уровне бота <b>+{coins.bot}</b></p>
+  <small>За {coins.revive} монет можно продолжить бесконечную тренировку один раз за партию. В других режимах монеты не тратятся.</small>
+ </details>
+}
+export function ContinueRun({balance,used,busy,buy,retry}:{balance:number|null;used?:boolean;busy:boolean;buy:()=>void;retry:boolean}){
+ const short=balance!==null&&balance<coins.revive&&!retry;
+ return <div className="second-chance">
+  <small><Gold value={balance}/> · {used?'Второй шанс использован':short?'Не хватает '+(coins.revive-balance!)+' монет':'Очистить центр 4 × 4 и сохранить очки'}</small>
+  {!used&&<button className="secondary" disabled={busy||short} onClick={buy}>{busy?'Проверяем…':retry?'Повторить запрос':'Второй шанс'} · <Gold value={coins.revive}/></button>}
+ </div>
+}

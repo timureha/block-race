@@ -365,3 +365,15 @@ body .modal .mode-grid .mode-count{font-size:11px;margin-top:auto;color:var(--li
 .push-check{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;background:var(--surface);padding:10px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
 .push-check small{flex:1 1 165px;line-height:1.35;text-align:left}
 .push-check .text-button{width:auto;min-height:34px}
+/* Gold and practice continuation */
+.wallet{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;font-size:14px}
+.wallet summary{cursor:pointer;font-weight:800;line-height:26px}
+.wallet summary .gold-amount{float:right}
+.wallet p{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:14px;margin:7px 0;font-size:13px}
+.wallet small{display:block;line-height:1.45;color:var(--soft);text-align:left}
+.gold-amount,.wallet p b{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;line-height:1.2;background:linear-gradient(145deg,#fff1ad,#f5be46);color:#553400!important;border:1px solid #d59a2c;border-radius:20px;font-variant-numeric:tabular-nums;font-weight:850;font-size:13px;white-space:nowrap;vertical-align:middle}
+.second-chance{display:grid;justify-items:center;gap:6px;max-width:100%;margin-top:5px}
+.second-chance small{font-size:12px;line-height:1.35}
+.second-chance button.secondary{display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;margin:0;padding:7px 12px;min-height:38px;border-color:#dfa633}
+.second-chance button:disabled{opacity:.65}
+.board-overlay:has(.second-chance){overflow:auto;justify-content:safe center}

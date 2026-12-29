@@ -23,9 +23,9 @@ test('one credit per winning match, badge and daily entry, even on retries',asyn
   post(a,{action:'sync-progress',badges:3,endlessBest:10});
   post(a,{action:'daily-start'});
  }
- assert.equal(await balance(a,w),65);
+ assert.equal(await balance(a,w),70);
  createRoomService(db,()=>now);
- assert.equal(await balance(a,w),65);
+ assert.equal(await balance(a,w),70);
 });
 test('second chance cannot be purchased in competitive modes, overdrawn or charged twice',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
@@ -35,15 +35,15 @@ test('second chance cannot be purchased in competitive modes, overdrawn or charg
  for(const mode of ['time','score','ranked','coop','daily','bot','race','team','duel']){
   assert.equal((await w.api(a,{...buy,mode})).status,400);
  }
- assert.equal(await balance(a,w),40);
+ assert.equal(await balance(a,w),45);
  const both=await Promise.all([w.api(a,buy),w.api(a,buy)]);
- assert.ok(both.every(x=>x.body.balance===10&&x.body.ok));
+ assert.ok(both.every(x=>x.body.balance===15&&x.body.ok));
  assert.equal((await w.api(a,{...buy,run:'42-1700000000000'})).status,409);
- assert.equal(await balance(a,w),10);
+ assert.equal(await balance(a,w),15);
  assert.equal((await w.api(b,buy)).status,409);
  assert.equal((await w.api(a,{action:'win',amount:999})).status,400);
  for(let i=0;i<2;i++)await w.api(a,{action:'bot-win',level:'medium',amount:999});
- assert.equal(await balance(a,w),15);
+ assert.equal(await balance(a,w),20);
 });
 test('revival clears only the middle, preserves score and survives a save and next placement',()=>{
  const game={...fresh(42,true),score:1234,streak:3,over:true,board:Array(64).fill(1)};
@@ -87,11 +87,11 @@ test('shop prices are authoritative, purchases permanent and scoped to their own
  const buy=item=>w.api(a,{action:'buy',item,price:0,amount:999});
  assert.equal((await buy('cheat')).status,400);
  assert.equal((await w.api(a,{action:'frame',item:'royal'})).status,409);
- assert.equal((await buy('jelly')).body.balance,160);
- assert.equal((await buy('jelly')).body.balance,160);
- assert.equal((await buy('lagoon')).body.balance,110);
- assert.equal((await buy('royal')).body.balance,10);
- assert.equal((await buy('laurel')).status,409);
+ assert.equal((await buy('jelly')).body.balance,175);
+ assert.equal((await buy('jelly')).body.balance,175);
+ assert.equal((await buy('lagoon')).body.balance,125);
+ assert.equal((await buy('royal')).body.balance,25);
+ assert.equal((await buy('ice')).status,409);
  const restored=createWallet(db);
  const data=(await restored.api(a,{action:'balance'})).body;
  assert.deepEqual(data.owned,['jelly','lagoon','royal','nova','circuit','summit','tide','runes','voltage','treasure']);
@@ -99,7 +99,7 @@ test('shop prices are authoritative, purchases permanent and scoped to their own
  const key=rooms('POST',a,{action:'profile',details:true}).body.publicId;
  assert.equal(await restored.frame(key),'royal');
  assert.equal((await restored.api(a,{action:'frame',item:'none'})).body.frame,'none');
- assert.equal((await restored.api(a,{action:'frame',item:'royal'})).body.balance,10);
+ assert.equal((await restored.api(a,{action:'frame',item:'royal'})).body.balance,25);
  assert.equal((await restored.api(a,{action:'frame',item:'jelly'})).status,400);
  assert.deepEqual((await restored.api(b,{action:'balance'})).body.owned,[]);
  assert.equal((await restored.api(b,{action:'frame',item:'royal'})).status,409);
@@ -215,4 +215,21 @@ test('effect purchases are permanent, and badges grant the matching effects',asy
   assert.ok(result.body.owned.includes('orbit'));
  }
  assert.equal((await wallet.api(a,{action:'buy',item:'fireworks'})).status,409);
+});
+
+test('level milestones pay retroactively once, cannot be bought and persist after reopening',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const rooms=createRoomService(db),wallet=createWallet(db);
+ const call=(action,item)=>wallet.api(a,{action,item});
+ rooms('POST',a,{action:'sync-progress',badges:0,endlessBest:11000});
+ assert.equal((await call('buy','level-5')).status,400);
+ assert.equal((await call('frame','level-10')).status,409);
+ const state=(await call('frame','level-5')).body;
+ assert.equal(state.balance,20);
+ assert.deepEqual(state.owned,['level-5']);
+ assert.equal(state.frame,'level-5');
+ const restored=createWallet(db);
+ assert.equal(await balance(a,restored),20);
+ assert.equal((await restored.api(b,{action:'frame',item:'level-5'})).status,409);
+ assert.equal((await call('balance')).body.frame,'level-5');
 });

@@ -81,7 +81,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
    </button>
    <button className="text-button" disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
   </div>:<>
-   <p>{tab==='mine'?'Открыто '+wallet.owned.length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
+   <p>{tab==='mine'?'Открыто '+catalog.filter(owns).length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
    <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{select(item);report('')}}>
     <span className="shop-art"><Sample item={item} name={name}/></span>
     <b>{item.name}</b>

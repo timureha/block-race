@@ -44,9 +44,10 @@ export function useProgress(id:string,record:number,rating:{rankedWins:number}|n
    const body=latest.current;
    if(!body||lastSent.current===id+body)return;
    lastSent.current=id+body;
-   const changed=JSON.parse(body).badges!==JSON.parse(lastSynced.current||'{}').badges;
+   const before=JSON.parse(lastSynced.current||'{}'),after=JSON.parse(body);
+   const changed=after.badges!==(before.badges??0)||Math.floor(after.endlessBest/20)!==Math.floor((before.endlessBest??0)/20);
    fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body,keepalive:true})
-    .then(r=>{if(!r.ok)lastSent.current='';else{lastSynced.current=body;if(changed&&mask)window.dispatchEvent(new Event('coins-earned'))}}).catch(()=>{lastSent.current=''});
+    .then(r=>{if(!r.ok)lastSent.current='';else{lastSynced.current=body;if(changed)window.dispatchEvent(new Event('coins-earned'))}}).catch(()=>{lastSent.current=''});
   }
   const timer=setTimeout(sync,500),interval=setInterval(sync,15000);
   window.addEventListener('pagehide',sync);

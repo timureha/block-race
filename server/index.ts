@@ -1,4 +1,6 @@
 import {publicId} from './publicId.ts';
+import {experience} from './experience.ts';
+import {progress} from '../src/levels.ts';
 import {createWallet} from './wallet.ts';
 import {makePush} from './push.ts';
 import {createServer} from 'node:http';
@@ -65,7 +67,9 @@ const server=createServer(async(req,res)=>{
    if(!/^[a-f0-9]{64}$/.test(key)){res.writeHead(401).end();return}
    const previous=(cover?banner:avatar).get(key);
    if(req.method==='GET'){
-    if(!cover&&!mine&&db.prepare('SELECT 1 FROM public_profiles WHERE publicId=?').get(key)){
+    const owner=!cover&&db.prepare('SELECT id FROM public_profiles WHERE publicId=?').get(key);
+    if(owner)res.setHeader('X-Level',String(progress(experience(db,String(owner.id))).level));
+    if(owner&&!mine){
      let frame=frames.get(key);
      if(!frame)try{frame=await wallet.frame(key);cacheFrame(key,frame)}catch{}
      res.setHeader('X-Frame',frame||'none');

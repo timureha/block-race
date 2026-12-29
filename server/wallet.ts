@@ -1,4 +1,6 @@
 import type {DatabaseSync} from 'node:sqlite';
+import {experience} from './experience.ts';
+import {levelCoins,progress as levelProgress,trophies,trophy} from '../src/levels.ts';
 import {publicId} from './publicId.ts';
 import {catalog,findItem,rewards} from '../src/catalog.ts';
 import {utcDay,tracker,earned,dailyGoals,weeklyGoals,weekStart,ahead,type Tracker} from '../src/quests.ts';
@@ -63,6 +65,8 @@ if #ARGV>4 or spend~='' then redis.call('HSET',k,'balance',balance) end
 local rewards=''
 local earnedFrame=false
 ${rewards.map(i=>"if redis.call('HEXISTS',k,'badge:"+i.badge+"')==1 then rewards=rewards..',"+i.id+"'"+(i.category==='frame'?" if equip=='"+i.id+"' then earnedFrame=true end":"")+" end").join('\n')}
+local milestone=string.match(equip,'^level%-(%d+)$')
+if milestone and redis.call('HEXISTS',k,'level:'..milestone)==1 then earnedFrame=true end
 if equip~='' and ok==1 then
  if equip=='none' or earnedFrame or redis.call('HEXISTS',k,'shop:'..equip)==1 then
   redis.call('HSET',k,'frame',equip)
@@ -91,9 +95,13 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
  async function frame(profile:string){
   if(!/^[a-f0-9]{64}$/.test(profile))return 'none';
   const value=remote?await remote('HGET','br:coins:'+profile,'frame'):db.prepare('SELECT frame FROM frames WHERE profile=?').get(profile)?.frame;
-  return findItem(value)?.category==='frame'?String(value):'none';
+  return trophy(value)||findItem(value)?.category==='frame'?String(value):'none';
  }
  async function settle(id:string,spend='',price:number=coins.revive,equip=''){
+  const {level}=levelProgress(experience(db,id));
+  const last=Number(db.prepare("SELECT MAX(CAST(substr(event,7) AS INTEGER)) AS n FROM coin_events WHERE owner=? AND event LIKE 'level:%'").get(id)?.n??1);
+  for(let n=last+1;n<=level;n++)insert.run(id,'level:'+n,levelCoins);
+  const frames=trophies.slice(0,Math.floor(Math.max(last,level)/5)).map(t=>t.id);
   const day=utcDay();
   const current=readTasks(id);
   const progress=tracker(day,current?JSON.parse(String(current)):null);
@@ -104,7 +112,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
    const tasks=tracker(day,progress,result[4]?JSON.parse(result[4]):null);
    if(ahead(tasks,progress))saveTasks(id,tasks);
    for(const row of rows)mark.run(id,row.event);
-   return {tasks,balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean)};
+   return {tasks,balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean).concat(frames)};
   }
   let balance=Number(total.get(id)?.balance);
   if(spend&&!exists.get(id,spend)){
@@ -113,10 +121,10 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
   }
   const unlocked=(i:typeof catalog[number])=>exists.get(id,i.badge===undefined?'shop:'+i.id:'badge:'+i.badge);
   if(equip){
-   if(equip!=='none'&&!catalog.some(i=>i.id===equip&&unlocked(i)))return {balance,ok:false};
+   if(equip!=='none'&&!frames.includes(equip)&&!catalog.some(i=>i.id===equip&&unlocked(i)))return {balance,ok:false};
    db.prepare('INSERT OR REPLACE INTO frames(profile,frame) VALUES(?,?)').run(publicId(id),equip);
   }
-  const owned=catalog.filter(unlocked).map(i=>i.id);
+  const owned=catalog.filter(unlocked).map(i=>i.id).concat(frames);
   return {tasks:progress,balance,ok:true,owned,frame:await frame(publicId(id))};
  }
  async function api(id:string,input:Record<string,unknown>){
@@ -128,7 +136,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
   else if(action==='buy'&&item&&item.badge===undefined){
    spend='shop:'+item.id;price=item.price;
    if(item.category==='frame')equip=item.id;
-  }else if(action==='frame'&&(input.item==='none'||item?.category==='frame'))equip=String(input.item);
+  }else if(action==='frame'&&(input.item==='none'||trophy(input.item)||item?.category==='frame'))equip=String(input.item);
   else if(action==='bot-win'&&(level==='easy'||level==='medium'||level==='hard')){
    // Bot matches are local. Bound these claims independently of online wins.
    insert.run(id,'bot:'+new Date().toISOString().slice(0,10)+':'+level,coins.bot);

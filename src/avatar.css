@@ -78,3 +78,14 @@ body :is(.face-mini,.avatar,.portrait)[data-frame=summit]::before{background-siz
 .swatches button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px}
 .modal .cover-tools input[type=range]{padding:0;height:28px;accent-color:var(--lime)}
 .cover-actions button{flex:1}
+
+@keyframes level-spin{to{transform:rotate(360deg)}}
+body :is(.portrait,.avatar):has(.face-level){position:relative;overflow:visible}
+body :is(.avatar,.portrait,.face-mini)>.face-level{
+ position:absolute;z-index:4;display:inline-flex;align-items:center;justify-content:center;
+ bottom:-4px;right:-4px;min-width:16px;width:auto;height:15px;padding:0 3px;
+ border:1px solid #172037;border-radius:10px;background:linear-gradient(140deg,#fff1a9,#ffbf52);
+ font:900 10px/1 system-ui;color:#242031;box-sizing:border-box;pointer-events:none;
+}
+body i.face-mini>.face-level{font-size:9px;height:12px;min-width:13px;padding:0 2px;right:-4px;bottom:-4px}
+body .portrait>.face-level{height:20px;min-width:21px;font-size:12px;right:0;bottom:0}

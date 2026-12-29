@@ -2,7 +2,8 @@ import {Level} from './Level';
 import {Music,QuickMusic} from './Music';
 import {botStyle,moveArt,type StyledPlayer} from './playerStyle';
 import {Effects,OpponentArt,MoveVisual,effectAttributes,fx} from './Effects';
-import {Mini} from './Avatar';
+import {Mini,showLevel} from './Avatar';
+import {progress as levelProgress} from './levels';
 import {AvatarEditor,Face} from './Avatar';
 import {Haptics} from './Haptics';
 import {android} from './android';
@@ -139,9 +140,14 @@ export default function Home(){
   return()=>navigator.serviceWorker?.removeEventListener('message',receive);
  },[id,room,searching]);
  function openMode(next:string){if(purchasing.current)return;if(searching){setToast('Сначала отмени поиск во вкладке «Онлайн»');setModal('online');return;}if(room&&!room.finished){setPendingMode(next);setModal('leave');return;}setModal(next)}
- async function refreshRating(profileName=name){try{const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body:JSON.stringify({action:'profile',details:true,name:profileName})});if(r.ok)setRating(await r.json() as RatingProfile);}catch{}}
+ async function refreshRating(profileName=name){try{const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body:JSON.stringify({action:'profile',details:true,name:profileName})});if(r.ok){const result=await r.json() as RatingProfile;setRating(result);if(result.xp!=null)showLevel(id,levelProgress(result.xp).level)}}catch{}}
  useEffect(()=>{if(id)void refreshRating()},[id,room?.finished]);
  useEffect(()=>{if(id&&modal==='profile')void refreshRating()},[modal]);
+ useEffect(()=>{
+  const sync=()=>{if(id)void refreshRating()};
+  window.addEventListener('coins-earned',sync);
+  return()=>window.removeEventListener('coins-earned',sync);
+ },[id,name]);
  const moving=useRef(false), generation=useRef(0),queue=useRef<MoveQueue<Room>|null>(null);
  const liveGame=useRef<Game|null>(null),roomSnapshot=useRef<Room|null>(null);
  const [effect,setEffect]=useState<(Placement & {key:number;appearance?:StyledPlayer["appearance"]})|null>(null),[ended,setEnded]=useState(0);

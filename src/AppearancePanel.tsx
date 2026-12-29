@@ -1,3 +1,4 @@
+import {trophy} from './levels';
 import {useEffect,useRef,useState} from 'react';
 import {BookmarkPlus,Trash2} from 'lucide-react';
 import {AppearancePicker} from './AppearancePicker';
@@ -10,7 +11,7 @@ type Look=Record<Category,string>;
 const items=[...free,...catalog];
 const categories:Category[]=['theme','skin','frame'];
 function valid(look:Look){
- return categories.every(category=>items.some(i=>i.category===category&&i.id===look?.[category]));
+ return categories.every(category=>category==='frame'&&trophy(look.frame)||items.some(i=>i.category===category&&i.id===look?.[category]));
 }
 function same(a:Look,b:Look){
  return categories.every(category=>a[category]===b[category]);
@@ -32,7 +33,7 @@ export function AppearancePanel({wallet,id,name,preview}:{wallet:ReturnType<type
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  const current={theme,skin,frame:wallet.frame};
  const owns=(i:Item)=>(!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
- const available=(look:Look)=>categories.every(category=>items.some(i=>i.category===category&&i.id===look[category]&&owns(i)));
+ const available=(look:Look)=>categories.every(category=>category==='frame'&&trophy(look.frame)&&wallet.owned.includes(look.frame)||items.some(i=>i.category===category&&i.id===look[category]&&owns(i)));
  function store(next:Look[]){
   try{localStorage.setItem(key,JSON.stringify(next));setLooks(next);setError('')}
   catch{setError('Браузер не смог сохранить комплекты.')}
@@ -59,6 +60,7 @@ export function AppearancePanel({wallet,id,name,preview}:{wallet:ReturnType<type
   }catch{setError('Оформление изменено только до перезагрузки.')}
  }
  function choose(item:Item){
+  if(trophy(item.id)&&!wallet.owned.includes(item.id))return;
   if(!owns(item)){preview(item.id);return}
   void apply({...current,[item.category]:item.id});
  }

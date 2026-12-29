@@ -66,3 +66,8 @@ body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
  --block-red:url("./supernova/red.png");
 }
 .apk-install{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;background:var(--lime);color:#15200e!important;border-radius:14px;padding:8px 12px;font-size:14px;font-weight:800;text-decoration:none;margin:10px 0}
+
+.shop-filters{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.shop-filters button,.shop .shop-save{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--soft);min-height:34px;padding:6px 10px;font-size:12px;font-weight:700;width:auto}
+.shop-filters button{flex:1 1 auto}
+.shop-filters button[aria-pressed=true],.shop .shop-save[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:var(--panel)}

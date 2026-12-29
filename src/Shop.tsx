@@ -1,6 +1,6 @@
 import {Rarity} from './Extras';
 import {useLayoutEffect,useRef,useState} from 'react';
-import {ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
+import {Heart,ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
 import {EffectDemo,equipEffect,fx,slotNames} from './Effects';
 import {badges} from './badges';
 import {catalog,free,findItem,type Category,type Item} from './catalog';
@@ -25,7 +25,7 @@ function Sample({item,name}:{item:Item;name:string}){
  if(item.category==='theme')return <span className="scene" data-scene={item.id}><i/><i/><i/></span>;
  return <span className="shop-pieces" data-skin={item.id}>{[1,1,3,3,3,1,2,2,3,4,5,5,2,4,4].map((c,i)=><i key={i} className={'c'+c}/>)}</span>
 }
-export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnType<typeof useWallet>;name:string;back:()=>void}){
+export function Shop({account,wallet,name,back,initial}:{account:string;initial?:string;wallet:ReturnType<typeof useWallet>;name:string;back:()=>void}){
  const selected=findItem(initial);
  const [tab,setTab]=useState<keyof typeof tabs>(selected?.category??'skin');
  const [preview,select]=useState<Item|null>(selected??null);
@@ -33,7 +33,23 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
  const current=useRef({theme:document.body.dataset.theme??defaults.theme,skin:document.body.dataset.skin??defaults.skin});
  const owns=(i:Item)=>(!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
  const active=(i:Item)=>i.category==='effect'?!!i.slot&&fx[i.slot]===i.id:i.id===(i.category==='frame'?wallet.frame:current.current[i.category]);
- const items=tab==='mine'?[...catalog.filter(owns),...free]:catalog.filter(i=>i.category===tab);
+ const storageKey='shop-favorites:'+account;
+ const [favorites,saveFavorites]=useState<string[]>(()=>{
+  try{
+   const ids=JSON.parse(localStorage.getItem(storageKey)??'[]');
+   return Array.isArray(ids)?[...catalog,...free].filter(i=>ids.includes(i.id)).map(i=>i.id):[];
+  }catch{return []}
+ });
+ const [savedOnly,setSavedOnly]=useState(false),[affordable,setAffordable]=useState(false);
+ function toggleFavorite(id:string){
+  const next=favorites.includes(id)?favorites.filter(k=>k!==id):[...favorites,id];
+  saveFavorites(next);
+  try{localStorage.setItem(storageKey,JSON.stringify(next));report('')}
+  catch{report('Не удалось сохранить избранное на устройстве')}
+ }
+ const list=savedOnly?[...catalog,...free].filter(i=>favorites.includes(i.id)):
+  tab==='mine'?[...catalog.filter(owns),...free]:catalog.filter(i=>i.category===tab);
+ const items=affordable?list.filter(i=>!owns(i)&&i.badge===undefined&&i.price>0&&wallet.balance!==null&&i.price<=wallet.balance):list;
  const owned=preview&&owns(preview);
  const short=preview&&!owned&&wallet.balance!==null?preview.price-wallet.balance:0;
  const fromList=useRef(false),scroll=useRef(0);
@@ -69,12 +85,13 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
  return <div className="shop" ref={root}>
   <button className="text-button shop-back" onClick={back} disabled={busy}><ArrowLeft size={15}/> Назад</button>
   <div className="shop-heading"><h2><ShoppingBag size={21}/> Магазин</h2><Gold value={wallet.balance}/></div>
-  <div className="shop-tabs">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{scroll.current=0;setTab(t);select(null);report('')}}>{tabs[t]}</button>)}</div>
+  <div className="shop-tabs">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={!savedOnly&&tab===t} disabled={busy} onClick={()=>{scroll.current=0;setSavedOnly(false);if(t==='mine')setAffordable(false);setTab(t);select(null);report('')}}>{tabs[t]}</button>)}</div>
   {wallet.error&&<button className="text-button" onClick={()=>wallet.refresh()}>Обновить баланс и покупки</button>}
   {message&&<p role="status">{message}</p>}
   {preview?<div className="fitting">
    <div className="shop-art"><Sample item={preview} name={name}/></div>
-   <h3>{preview.name}</h3><Rarity item={preview}/>
+   <h3>{preview.name}</h3>
+   <button className="shop-save" aria-pressed={favorites.includes(preview.id)} onClick={()=>toggleFavorite(preview.id)}><Heart size={16} fill={favorites.includes(preview.id)?'currentColor':'none'}/>{favorites.includes(preview.id)?'В избранном':'В избранное'}</button><Rarity item={preview}/>
    <p>{preview.slot?slotNames[preview.slot]+' · Только визуальный эффект':preview.category==='frame'?'Рамку увидят другие игроки в вашем профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на вашем поле.'}</p>
    {preview.badge!==undefined&&<p>Награда за «{badges[preview.badge][0]}» · {badges[preview.badge][1]}</p>}
    {!owned&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
@@ -83,10 +100,14 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
    </button>
    <button className="text-button" data-nav-back={fromList.current||busy?true:undefined} disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
   </div>:<>
-   <p>{tab==='mine'?'Открыто '+catalog.filter(owns).length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
+   <div className="shop-filters">
+    <button aria-pressed={savedOnly} onClick={()=>{setSavedOnly(!savedOnly);if(tab==='mine')setAffordable(false);report('')}}><Heart size={14}/> Избранное · {favorites.length}</button>
+    {(savedOnly||tab!=='mine')&&<button aria-pressed={affordable} onClick={()=>setAffordable(!affordable)}>Хватает монет</button>}
+   </div>
+   <p>{!items.length?savedOnly&&!favorites.length?'Открой предмет и нажми «В избранное», чтобы сохранить его здесь.':wallet.balance===null?'Проверяем баланс…':'Пока нет доступных покупок. Отключи фильтр, чтобы увидеть всё.':savedOnly?'Избранное из всех категорий на этом устройстве':tab==='mine'?'Открыто '+catalog.filter(owns).length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
    <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{fromList.current=true;scroll.current=root.current?.closest('.modal')?.scrollTop??0;select(item);report('')}}>
     <span className="shop-art"><Sample item={item} name={name}/></span>
-    <b>{item.name}</b><Rarity item={item}/>
+    <b>{favorites.includes(item.id)&&<Heart size={12} fill="currentColor"/>} {item.name}</b><Rarity item={item}/>
     {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:item.badge!==undefined?<small>★ За достижение</small>:<Gold value={item.price}/>}
    </button>)}</div>
   </>}

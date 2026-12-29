@@ -5,11 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='rewards-2';
+const release='favorites-1';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
+  <h3>Избранное в магазине</h3>
+  <p>Нажми на сердечко в карточке предмета, чтобы сохранить его на устройстве. Фильтр «Хватает монет» покажет, что можно купить прямо сейчас.</p>
   <h3>Больше монет</h3>
   <p>За все задания дня можно получить 55 монет, за задания недели — 230. Цены не изменились. Крестик возвращает на предыдущую страницу.</p>
   <h3>Личные сообщения</h3>

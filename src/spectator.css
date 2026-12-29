@@ -9,3 +9,17 @@
 .duel-details td:nth-child(2){color:var(--lime)}
 .opponent-strip .coach-button{flex:none;white-space:nowrap;font-size:11px}
 .opponent-strip:has(.coach-button)>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.board-overlay.ready-overlay.royale-lobby{justify-content:safe center;overflow-y:auto;padding:9px!important;gap:4px}
+.royale-lobby>*{flex-shrink:0}
+.royale-lobby .ready-players{max-height:24%;min-height:23px}
+.royale-lobby .royale-config{display:flex;align-items:center;justify-content:space-around;gap:6px;width:100%;background:var(--surface);color:var(--ink);border-radius:11px;padding:4px;font-size:12px}
+.royale-config label{display:flex;gap:5px;align-items:center;font-weight:700}
+.royale-config select{font:inherit;font-size:16px;min-width:55px;min-height:32px;padding:2px 6px;border-radius:8px;color:var(--ink);background:var(--tile);border:1px solid var(--lime)}
+.royale-lobby .royale-config span{color:var(--soft)}
+body .royale-lobby.ready-overlay>small{color:var(--soft);font-size:10px}
+body .compact-app .royale-lobby.ready-overlay :is(h2,p,.primary){margin:1px 0}
+@media(max-height:710px),(max-width:350px){
+ .royale-lobby.ready-overlay>svg{display:none}
+ .royale-lobby.ready-overlay h2{font-size:16px}
+}

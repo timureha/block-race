@@ -5,9 +5,14 @@ export type BotMove={slot:number;x:number;y:number};
 function value(g:Game,initial:number){let occupied=0,holes=0,potential=0;for(let i=0;i<64;i++){if(g.board[i])occupied++;else{let walls=0;const x=i%8,y=Math.floor(i/8);if(x===0||g.board[i-1])walls++;if(x===7||g.board[i+1])walls++;if(y===0||g.board[i-8])walls++;if(y===7||g.board[i+8])walls++;if(walls>=3)holes++;}}for(let k=0;k<8;k++){let r=0,c=0;for(let j=0;j<8;j++){r+=Number(!!g.board[k*8+j]);c+=Number(!!g.board[j*8+k]);}potential+=r*r+c*c;}return (g.score-initial)*4-occupied*5-holes*20+potential*.7-(g.over?10000:0);}
 type Star=Parameters<typeof resolvePlacement>[7];
 function choices(g:Game,seed:number,sequence:number[][],star?:Star){const result:{action:BotMove;game:Game}[]=[];if(g.over)return result;for(let slot=0;slot<3;slot++){const shape=g.pieces[slot];if(shape===null)continue;for(let i=0;i<64;i++)if(fits(g.board,shape,i%8,Math.floor(i/8))){const action={slot,x:i%8,y:Math.floor(i/8)};result.push({action,game:resolvePlacement(g,seed,slot,action.x,action.y,sequence,false,star?.wave===g.goldClaim?null:star).game});}}return result;}
-export function chooseBotMove(g:Game,seed:number,sequence:number[][],level:Difficulty,rng=Math.random,star?:Star):BotMove|null{
+export function chooseBotMove(g:Game,seed:number,sequence:number[][],level:Difficulty,rng=Math.random,star?:Star,varyTies=false):BotMove|null{
  const list=choices(g,seed,sequence,star);if(!list.length)return null;
  if(level==='easy'&&rng()<.5)return list[Math.min(list.length-1,Math.floor(rng()*list.length))].action;
+ // Stable sort preserves this random ordering only between equal evaluations.
+ if(varyTies)for(let i=list.length-1;i>0;i--){
+  const j=Math.floor(rng()*(i+1));
+  [list[i],list[j]]=[list[j],list[i]];
+ }
  list.sort((a,b)=>value(b.game,g.score)-value(a.game,g.score));
  if(level!=='hard')return list[0].action;
  // Bounded beam search over only the visible tray, never the future sequence.

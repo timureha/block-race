@@ -388,3 +388,70 @@ test('only mutual friends outside the match may watch a public board, permission
  for(const field of ['code','id','chat','players','pieces','seed','sequence','review'])assert.ok(!(field in live));
  post(a,'friend',{publicId:key(c),add:false});assert.equal(watch().status,403);
 });
+
+test('host reserves royale bots before or after friends join, up to 25 seats total',t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ let now=10000;
+ const api=createRoomService(db,()=>now);
+ const {code}=api('POST',a,{action:'create',race:true,royale:true}).body;
+ const call=(id,action,options={})=>api('POST',id,{action,code,...options});
+ const bots=(n,id=a)=>call(id,'royale-bots',{royaleBots:n});
+ assert.equal(bots(24).body.royaleBots,24);
+ assert.equal(call(b,'join').status,409);
+ assert.equal(bots(1).status,200);
+ assert.equal(call(b,'join').status,200);
+ assert.equal(bots(3,b).status,403);
+ for(const n of [24,1.5,-1,'4'])assert.equal(bots(n).status,400);
+ assert.equal(bots(23).status,200);
+ assert.equal(call(c,'join').status,409);
+ assert.equal(call(a,'ready',{ready:true}).body.start,null);
+ const room=call(b,'ready',{ready:true}).body;
+ assert.equal(room.players.length,25);
+ const cpu=room.players.filter(p=>p.cpu);
+ assert.equal(cpu.length,23);
+ assert.equal(new Set(cpu.map(p=>p.tier)).size,5);
+ assert.ok(cpu.every(p=>!p.publicId&&JSON.stringify(p.game.pieces)===JSON.stringify(room.players[0].game.pieces)));
+ assert.equal(bots(0).status,409);
+ now=room.start+4000;
+ const next=api('GET',a,{code}).body;
+ assert.ok(next.players.filter(p=>p.cpu).every(p=>p.game.score>0));
+ now=room.start+30000;
+ const cut=api('GET',a,{code}).body;
+ assert.equal(cut.cuts,1);
+ assert.equal(cut.players[1].out,cut.players.filter(p=>!p.out).length+1);
+ assert.equal(cut.finished,false);
+});
+test('solo royale can start with one bot and rematch with exactly the same number',t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ let now=10000;
+ const api=createRoomService(db,()=>now);
+ const {code}=api('POST',a,{action:'create',race:true,royale:true}).body;
+ const call=(action,options={})=>api('POST',a,{code,action,...options});
+ assert.equal(call('ready',{ready:true}).body.start,null);
+ assert.equal(call('royale-bots',{royaleBots:1}).body.players[0].ready,false);
+ const room=call('ready',{ready:true}).body;
+ assert.equal(room.players.length,2);
+ now=room.start+30000;
+ const final=api('GET',a,{code}).body;
+ assert.equal(final.finished,true);
+ assert.ok(final.winner);
+ const again=call('rematch',{ready:true,round:1}).body;
+ assert.equal(again.round,2);assert.equal(again.players.length,2);
+ now=again.start+4000;
+ assert.ok(api('GET',a,{code}).body.players[1].game.score>0);
+});
+
+test('royale admits 25 humans without changing regular race capacity',t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const api=createRoomService(db,()=>10000);
+ const {code}=api('POST',a,{action:'create',race:true,royale:true}).body;
+ for(let i=1;i<25;i++){
+  const joined=api('POST','royale-human-player-000'+i,{code,action:'join'});
+  assert.equal(joined.status,200);
+  assert.equal(joined.body.players.length,i+1);
+ }
+ assert.equal(api('POST',b,{code,action:'join'}).status,409);
+ assert.equal(api('POST',a,{code,action:'royale-bots',royaleBots:1}).status,400);
+ const race=api('POST',b,{action:'create',race:true}).body;
+ assert.equal(api('POST',b,{code:race.code,action:'royale-bots',royaleBots:1}).status,409);
+});

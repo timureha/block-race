@@ -1,6 +1,7 @@
 import {AverageAccuracy,type AccuracyProfile} from './Accuracy';
 import {Honors} from './Showcase';
 import type {Showcase} from './profileAwards';
+import {MessageButton} from './DirectChat';
 import {Viewer} from './Viewer';
 import {useContext} from 'react';
 import {Level} from './Level';
@@ -114,6 +115,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
     <div><b>{data.wins+data.losses+data.draws}</b>Рейтинговых игр</div>
    </div>
    <p>На рейтинг · {data.wins} побед · {data.losses} поражений · {data.draws} ничьих</p>
+   {versus&&saved&&!!relation?.received&&<MessageButton peer={player} count={relation.unread}/>}
    {versus&&<button type="button" className="secondary friend-action" aria-pressed={saved} onClick={()=>friendship(viewer,player.publicId,!saved)}>
     <Star size={16} fill={saved?'currentColor':'none'}/>{saved?(relation?.received?'Убрать из друзей':'Отменить заявку'):relation?.received?'Принять заявку':'Добавить в друзья'}
    </button>}

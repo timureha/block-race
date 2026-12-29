@@ -1,0 +1,20 @@
+body .online-player .dm-short,.dm-window button,.dm-open{display:flex;align-items:center;justify-content:center;gap:6px}
+body .online-player .dm-short,.dm-window button{border:0;background:var(--surface);color:var(--ink);height:34px;width:34px;flex:none;padding:0;border-radius:50%;position:relative}
+body .online-player .dm-short{color:var(--lime)}
+.dm-short sup,.dm-open sup,.dm-count{background:#ffcf61;color:#2c2007;border-radius:12px;padding:2px 5px;font:800 10px/1.1 system-ui}
+.dm-short sup,.online-button .dm-count{position:absolute;right:-4px;top:-4px;z-index:2}
+.dm-window{width:min(420px,94vw);height:min(550px,82dvh);max-height:92dvh;box-sizing:border-box;padding:0;margin:auto;inset:0;position:fixed;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 54px #0006;overscroll-behavior:contain}
+.dm-window[open]{display:flex;flex-direction:column}
+.dm-window::backdrop{background:#04091696;backdrop-filter:blur(4px)}
+.dm-top,.dm-window form{display:flex;gap:9px;align-items:center;padding:12px;flex:none}
+.dm-top>div{flex:1;min-width:0}
+.dm-top b,.dm-window small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-top small,.dm-bubble small{font-size:11px;opacity:.8;margin:2px 0}
+.dm-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;background:linear-gradient(140deg,#588cc915,#90bb8514);border-block:1px solid var(--line)}
+.dm-log p,.dm-log time{display:block;text-align:center;font-size:12px;margin:12px 4px;opacity:.8}
+.dm-bubble{width:fit-content;max-width:84%;box-sizing:border-box;padding:7px 12px 10px;margin:6px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 14px 3px;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+.dm-bubble.own{margin-left:auto;background:linear-gradient(115deg,#5585d52b,#91d66328);border-radius:14px 14px 3px 14px}
+.dm-window form input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 13px;color:var(--ink);font-size:16px;user-select:text;-webkit-user-select:text}
+.dm-window form button{width:40px;height:40px;background:var(--lime);color:var(--panel)}
+.dm-window [role=alert]{padding:6px 12px;white-space:normal}
+@media(max-width:400px){body .online-list .online-player:has(.dm-short){gap:4px;padding-inline:4px}body .online-player:has(.dm-short) button.friend-star{width:23px}body .online-player:has(.dm-short) .secondary{padding-inline:6px;font-size:12px}}

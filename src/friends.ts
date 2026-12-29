@@ -2,7 +2,7 @@ import {useSyncExternalStore} from 'react';
 import {notify} from './notifications';
 
 export type Person={name:string;publicId:string};
-type Contact=Person&{sent:number;received:number;push?:number};
+type Contact=Person&{unread?:number;sent:number;received:number;push?:number};
 export type Social={contacts:Contact[];events:(Person&{seq:number;at:number;mutual:number})[];day:string;dailyPlayed:boolean};
 export type Online={name:string;friendId:string;activity?:string;invitable?:boolean;available:boolean;id:string};
 let state={contacts:[] as Contact[],players:[] as Online[],invite:null as null|((id:string)=>void)};

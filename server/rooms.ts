@@ -1,3 +1,4 @@
+import {directMessages} from './messages.ts';
 import {moveAccuracy,matchAccuracy,prizes,type AccuracyRun} from './accuracy.ts';
 import {BOT_LEVELS,chooseBotMove,type Difficulty} from '../src/bot.ts';
 import {validShowcase,type Showcase} from '../src/profileAwards.ts';
@@ -16,7 +17,7 @@ import {appearance,botStyle,moveArt,type StyledPlayer} from '../src/playerStyle.
 export type Player=StyledPlayer & {aim?:AccuracyRun;cpu?:boolean;nextMove?:number;activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={accuracyBonus?:number;unrewarded?:boolean;botSize?:number;botLevel?:Difficulty;gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;endedActors?:string[];coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;winCoins?:number;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={showcase?:unknown;appearance?:unknown;botSize?:number;botLevel?:Difficulty;path?:string;recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={nonce?:string;seen?:number;after?:number;showcase?:unknown;appearance?:unknown;botSize?:number;botLevel?:Difficulty;path?:string;recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./push.ts').Sender){
@@ -82,12 +83,14 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
   return {averageAccuracy:row.mean===null?null:Number(row.mean),accuracyMatches:Number(row.n)};
  }
  const {awardBadge,awardWin}=setupCoins(db);
+ const messages=directMessages(db,now);
  function contacts(id:string){
   return db.prepare(`SELECT name,publicId,
    EXISTS(SELECT 1 FROM follows WHERE owner=? AND peer=p.id) AS sent,
-   EXISTS(SELECT 1 FROM follows WHERE peer=? AND owner=p.id) AS received
+   EXISTS(SELECT 1 FROM follows WHERE peer=? AND owner=p.id) AS received,
+   (SELECT COUNT(*) FROM direct_messages WHERE recipient=? AND sender=p.id AND seen=0) AS unread
    FROM public_profiles p JOIN ratings USING(id)
-   WHERE p.id IN (SELECT peer FROM follows WHERE owner=? UNION SELECT owner FROM follows WHERE peer=?) ORDER BY name`).all(id,id,id,id);
+   WHERE p.id IN (SELECT peer FROM follows WHERE owner=? UNION SELECT owner FROM follows WHERE peer=?) ORDER BY name`).all(id,id,id,id,id);
  }
  function social(id:string){
   const events=db.prepare('SELECT seq,at,mutual,name,publicId FROM friend_events JOIN ratings ON actor=ratings.id JOIN public_profiles ON actor=public_profiles.id WHERE recipient=? ORDER BY seq DESC LIMIT 50').all(id);
@@ -354,6 +357,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
     db.exec('BEGIN IMMEDIATE');try{db.prepare('INSERT INTO daily_runs(day,id,code,name) VALUES (?,?,?,?)').run(day,id,code,playerName(input.name));db.prepare('INSERT INTO rooms(code,data,created) VALUES (?,?,?)').run(code,JSON.stringify(room),now());db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
     return {status:200,body:{code,...view(room,id,code)}};
    }
+   if(input.action==='messages'||input.action==='message-send'||input.action==='message-read')return messages(id,input,input.action==='message-send',input.action==='message-read');
    if(input.action==='social')return {status:200,body:social(id)};
    if(input.action==='friend'){
     const peer=typeof input.publicId==='string'?db.prepare('SELECT id FROM public_profiles WHERE publicId=?').get(input.publicId)?.id:null;

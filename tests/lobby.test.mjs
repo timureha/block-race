@@ -294,3 +294,56 @@ test('past invitations survive expiry and are visible only to participants',()=>
   assert.ok(!JSON.stringify(snapshot.past).includes(a));
  }finally{s.db.close()}
 });
+
+test('direct chats require mutual friends, hide private IDs and keep unread state across restarts',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  let api=createRoomService(db);
+  const post=(id,action,params={})=>api('POST',id,{action,...params});
+  const key=id=>post(id,'profile',{details:true}).body.publicId;
+  const alice=key(a),bob=key(b),carol=key(c);
+  const follow=(id,publicId,add=true)=>post(id,'friend',{publicId,add});
+  const send=(id,publicId,nonce='friend-test-1',text='Привет!')=>post(id,'message-send',{publicId,nonce,text});
+  const read=(id,publicId,params={})=>post(id,'messages',{publicId,...params});
+  const unread=()=>post(b,'social').body.contacts.find(p=>p.publicId===alice).unread;
+  assert.equal(send(a,bob).status,403);follow(a,bob);
+  assert.equal(send(a,bob).status,403);assert.equal(read(b,alice).status,403);
+  follow(b,alice);follow(a,carol);follow(c,alice);
+  assert.equal(send(a,bob).status,200);assert.equal(send(a,bob).status,200);
+  assert.equal(send(a,bob,'friend-test-1','другое').status,409);
+  assert.equal(send(a,bob,'friend-test-2','  ').status,400);
+  assert.equal(send(a,bob,'friend-test-2','a'.repeat(501)).status,400);
+  assert.equal(unread(),1);assert.deepEqual(read(c,alice).body.messages,[]);
+  api=createRoomService(db);
+  const first=read(b,alice).body.messages;
+  assert.equal(first.length,1);assert.equal(first[0].mine,false);
+  assert.equal(first[0].text,'Привет!');assert.ok(!JSON.stringify(first).includes(a));
+  assert.equal(read(a,bob).body.messages[0].mine,true);
+  send(a,bob,'friend-test-2','Ещё одно');
+  const next=read(b,alice,{after:first[0].seq,seen:first[0].seq});
+  assert.equal(next.body.messages.length,1);assert.equal(unread(),1);
+  const last=next.body.messages[0].seq;
+  assert.equal(post(b,'message-read',{publicId:alice,seen:last,after:last}).status,200);
+  assert.equal(unread(),0);
+  assert.equal(send(b,alice).status,200);
+  assert.equal(read(a,bob).body.messages.at(-1).mine,false);
+  follow(b,alice,false);assert.equal(read(a,bob).status,403);
+  assert.equal(send(b,alice).status,403);
+ }finally{db.close()}
+});
+test('direct chats enforce sending rate and retain at most 200 messages per pair',()=>{
+ const db=new DatabaseSync(':memory:');let now=50000;
+ try{
+  const api=createRoomService(db,()=>now);
+  const post=(id,action,params={})=>api('POST',id,{action,...params});
+  const key=id=>post(id,'profile',{details:true}).body.publicId;
+  const alice=key(a),bob=key(b);
+  post(a,'friend',{publicId:bob,add:true});post(b,'friend',{publicId:alice,add:true});
+  const send=i=>post(a,'message-send',{publicId:bob,text:String(i),nonce:'unique-test-'+i});
+  for(let i=0;i<8;i++)assert.equal(send(i).status,200);
+  assert.equal(send(8).status,429);
+  for(let i=8;i<203;i++){now+=5100;assert.equal(send(i).status,200)}
+  const messages=post(b,'messages',{publicId:alice}).body.messages;
+  assert.equal(messages.length,200);assert.equal(messages[0].text,'3');
+ }finally{db.close()}
+});

@@ -5,11 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='accuracy-1';
+const release='messages-1';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
+  <h3>Личные сообщения</h3>
+  <p>Откройте «Онлайн» → «Друзья» и нажмите на значок чата рядом с другом. Написать можно и из его профиля. Сообщения доступны взаимным друзьям, даже если получатель сейчас не в сети.</p>
   <h3>Точность в рейтинге</h3>
   <p>После дуэли сравните точность обоих игроков. Средняя доступна в профиле, а точность отдельных партий — в истории. За победу над игроком с более высокой средней положен бонус 20% к базовой награде.</p>
   <h3>Титулы и график Эло</h3>

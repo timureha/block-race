@@ -31,6 +31,6 @@ export function Leaderboard({id}:{id:string}){
   {error&&<p role="status" className="leader-error">{error}</p>}
   {data&&data.players.length===0?<p>Пока нет результатов. Сыграй с другом на рейтинг — стань первым!</p>:data&&<div className="leader-scroll"><table className="leader-table"><thead><tr><th scope="col">№</th><th scope="col">Игрок</th><th scope="col">Рейтинг</th></tr></thead><tbody>{data.players.map((p,i)=>row(p,p.publicId??String(i)))}</tbody></table></div>}
   {data?.me&&!data.players.some(p=>p.self)&&<><p className="leader-own-label">Ваше место</p><table className="leader-table" aria-label="Ваше место в рейтинге"><tbody>{row(data.me,'me')}</tbody></table></>}
-  <p className="leader-footnote">Победа +25–50 · поражение от −25 до −35 · ничья 0. При одинаковом рейтинге место общее. Обновление каждые 10 секунд.</p>
+  <p className="leader-footnote">Победа +15–50 · поражение от −25 до −35 · ничья 0. При одинаковом рейтинге место общее. Обновление каждые 10 секунд.</p>
  </>;
 }

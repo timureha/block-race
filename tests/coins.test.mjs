@@ -18,14 +18,14 @@ test('one credit per winning match, badge and daily entry, even on retries',asyn
  const code=post(a,{action:'create',ranked:true}).body.code;
  post(b,{action:'join',code});now+=6000;
  post(b,{action:'resign',code});post(b,{action:'resign',code});
- assert.equal(await balance(a,w),15);assert.equal(await balance(b,w),0);
+ assert.equal(await balance(a,w),9);assert.equal(await balance(b,w),0);
  for(let i=0;i<2;i++){
   post(a,{action:'sync-progress',badges:3,endlessBest:10});
   post(a,{action:'daily-start'});
  }
- assert.equal(await balance(a,w),70);
+ assert.equal(await balance(a,w),64);
  createRoomService(db,()=>now);
- assert.equal(await balance(a,w),70);
+ assert.equal(await balance(a,w),64);
 });
 test('second chance cannot be purchased in competitive modes, overdrawn or charged twice',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
@@ -311,8 +311,8 @@ test('fast surrender farming through a second opponent preserves history without
   assert.equal(!!api('GET',a,{code}).body.unrewarded,i===1);
  }
  const profile=api('POST',a,{action:'profile',details:true}).body;
- assert.equal(profile.rating,1025);assert.equal(profile.rankedWins,1);
- assert.equal(profile.xp,25);assert.equal(await balance(a,wallet),15);
+ assert.equal(profile.rating,1015);assert.equal(profile.rankedWins,1);
+ assert.equal(profile.xp,25);assert.equal(await balance(a,wallet),9);
  assert.equal(api('POST',a,{action:'history'}).body.totals.matches,2);
 });
 test('changing accounts does not bypass daily referral allowance on one network',async t=>{
@@ -324,4 +324,70 @@ test('changing accounts does not bypass daily referral allowance on one network'
   assert.equal(res.status,i<3?200:400);
  }
  assert.equal(await balance(a,wallet),75);
+});
+
+import {moveAccuracy,prizes} from '../server/accuracy.ts';
+test('accuracy values equivalent moves equally and distinguishes a missed full clear',()=>{
+ const g={...fresh(1),pieces:[0,null,null]};
+ const run=x=>moveAccuracy(g,{slot:0,x,y:0});
+ assert.equal(run(0),run(7));
+ g.board.fill(1,0,7);
+ assert.equal(run(7),100);
+ assert.ok(moveAccuracy(g,{slot:0,x:1,y:3})<20);
+});
+test('ranked adjustment uses historical means, strict threshold and Elo ceiling',()=>{
+ const p={sum:100,moves:4,prior:65};
+ const unknown={sum:80,moves:4,prior:null};
+ assert.deepEqual(prizes(0,p,{...p,prior:80}),{adjustment:20,elo:30,coins:18});
+ assert.equal(prizes(15,p,{...p,prior:80}).elo,50);
+ assert.equal(prizes(0,p,p).adjustment,0);
+ assert.equal(prizes(0,p,unknown).adjustment,0);
+ assert.equal(prizes(0,unknown,p).adjustment,0);
+ assert.equal(prizes(0,p,{...unknown,sum:79}).adjustment,-40);
+ assert.deepEqual(prizes(0,p,{...unknown,moves:2}),{adjustment:-40,elo:15,coins:9});
+});
+test('ranked analysis stays private until finish, snapshots averages, pays once and resets on rematch',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ let now=10000,api=createRoomService(db,()=>now);
+ const add=db.prepare('INSERT INTO ranked_accuracy VALUES(?,?,1,?,?)');
+ add.run(a,'past1',40,25);add.run(a,'past2',60,5);add.run(b,'past1',70,12);
+ const code=api('POST',a,{action:'create',ranked:true}).body.code;
+ const post=(id,action,payload={})=>api('POST',id,{code,action,...payload});
+ post(b,'join');now+=5100;
+ add.run(b,'concurrent',10,9);
+ const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+ for(const p of room.players)p.game.pieces=[0,0,0];
+ db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
+ for(const id of [a,b]){
+  for(let i=0;i<3;i++){
+   const move=post(id,'move',{slot:i,x:i,y:0,score:i,accuracy:0});
+   assert.equal(move.status,200);
+   for(const p of move.body.players){assert.equal(p.aim,undefined);assert.equal(p.accuracy,undefined)}
+  }
+ }
+ const last=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+ last.players[0].game.pieces=[0,0,0];last.players[0].game.score=999;
+ db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(last),code);
+ const res=post(a,'move',{slot:0,x:3,y:0,score:999}).body;
+ assert.deepEqual(res.players.map(p=>p.accuracyBefore),[50,70]);
+ assert.equal(res.accuracyBonus,20);assert.equal(res.winCoins,18);
+ assert.deepEqual(res.ratingDeltas,[30,-25]);
+ assert.deepEqual(res.players.map(p=>p.accuracyMoves),[4,3]);
+ assert.ok(res.players[0].accuracy>0);
+ const acc=res.players[0].accuracy;
+ api=createRoomService(db,()=>now);
+ assert.equal(api('GET',a,{code}).body.players[0].accuracy,acc);
+ assert.equal(post(a,'history').body.history[0].accuracy,acc);
+ const profile=post(a,'profile',{details:true}).body;
+ assert.equal(profile.accuracyMatches,3);
+ assert.equal(profile.averageAccuracy,Math.round((100+acc)*10/3)/10);
+ assert.equal(await balance(a,createWallet(db)),18);
+ post(a,'rematch',{round:1,ready:true});
+ const next=post(b,'rematch',{round:1,ready:true}).body;
+ assert.equal(next.round,2);assert.equal(next.accuracyBonus,undefined);
+ assert.equal(next.players[0].accuracy,undefined);
+ now+=5100;
+ const finish=post(b,'resign',{round:2}).body;
+ assert.equal(finish.players[0].accuracyMoves,0);
+ assert.equal(finish.players[0].accuracyBefore,profile.averageAccuracy);
 });

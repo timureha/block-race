@@ -59,7 +59,7 @@ test('both invitation kinds create the agreed shared match only upon acceptance;
   assert.equal(s.call(a,{action:'ack',invite:invitation.id}).status,200);assert.equal(s.beat(a).body.invitations.length,0);
   assert.equal(s.beat(b).body.invitations.length,1);
   s.rooms('POST',b,{action:'resign',code});
-  assert.equal(s.rooms('POST',a,{action:'profile'}).body.rating,ranked?1025:1000);
+  assert.equal(s.rooms('POST',a,{action:'profile'}).body.rating,ranked?1015:1000);
   assert.equal(s.beat(c).body.players.find(p=>p.id===s.bkey).available,true);
  }finally{s.db.close()}}
 });

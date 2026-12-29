@@ -63,8 +63,8 @@ export function Progress({earned,record,ranked,prize}:{earned:number[];record:nu
   <div className="profile-numbers">
    <div><b>★ {record.toLocaleString('ru')}</b>Рекорд без конца</div>
    <div><b>🔥 {ranked??'…'}</b>Серия в рейтинге</div>
-   <div><b>+{ranked===undefined?'…':rankedCoins(ranked)} 🪙</b>За следующую победу</div>
-   <div><b>+{prize??'…'}</b>Эло за следующую победу</div>
+   <div><b>+{ranked===undefined?'…':rankedCoins(ranked)} 🪙</b>База за победу</div>
+   <div><b>+{prize??'…'}</b>Эло за победу до поправки</div>
   </div>
   <details className="badge-list"><summary>Достижения · {earned.filter(Boolean).length} / {badges.length}</summary>
    {badges.map(([title,task],i)=><div key={title} className={earned[i]?'unlocked':''}>

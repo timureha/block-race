@@ -1,0 +1,10 @@
+.accuracy-info{background:linear-gradient(115deg,#549ec31c,#6482d50b);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;font-size:13px;text-align:left}
+.accuracy-info summary{cursor:pointer}
+.accuracy-info summary b{float:right;color:var(--lime)}
+.accuracy-info p{font-size:12px;line-height:1.45}
+.accuracy-result{margin-inline:auto;flex:none;align-self:center;box-sizing:border-box;width:min(100%,300px);padding:5px 9px;border-radius:12px;margin:4px 0;background:linear-gradient(115deg,#7a9cba24,#6884a311);font-size:13px}
+.accuracy-result>div{display:grid;grid-template-columns:minmax(0,1fr) 24% 32%;text-align:right;gap:0;align-items:center;line-height:1.35}
+.accuracy-result>div>:first-child{text-align:left;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.accuracy-result strong{color:var(--lime)}
+.accuracy-result small{font-size:11px;line-height:1.25}
+.accuracy-result>small{display:block;margin-top:4px}

@@ -5,11 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='profiles-2';
+const release='accuracy-1';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
+  <h3>Точность в рейтинге</h3>
+  <p>После дуэли сравните точность обоих игроков. Средняя доступна в профиле, а точность отдельных партий — в истории. За победу над игроком с более высокой средней положен бонус 20% к базовой награде.</p>
   <h3>Титулы и график Эло</h3>
   <p>В профиле выберите титул и закрепите до трёх достижений. В статистике нажмите на точку графика, чтобы увидеть соперника и изменение рейтинга за дуэль. График учитывает партии с этого обновления.</p>
   <h3>Неделя наград</h3>

@@ -1,3 +1,4 @@
+import {AverageAccuracy,type AccuracyProfile} from './Accuracy';
 import {Honors} from './Showcase';
 import type {Showcase} from './profileAwards';
 import {Viewer} from './Viewer';
@@ -12,7 +13,7 @@ import {Rank} from './Rank';
 import {badges} from './Progress';
 
 export type Participant={self?:number|boolean;name:string;publicId:string};
-type Profile={showcase?:Showcase;xp:number;frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
+type Profile=AccuracyProfile & {showcase?:Showcase;xp:number;frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
 
@@ -105,7 +106,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
   {error?<><p role="alert">{error}</p><button className="secondary" onClick={()=>retry(attempt+1)}>Повторить</button></>:!data?<p role="status">Загружаем профиль…</p>:<>
    {data.showcase&&<Honors value={data.showcase}/>}
    <div className="public-rank"><strong>{data.rating.toLocaleString('ru')} Эло</strong><Rank rating={data.rating}/></div>
-   {data.xp!=null&&<Level xp={data.xp}/>}
+   {data.xp!=null&&<Level xp={data.xp}/>}<AverageAccuracy data={data}/>
    <div className="profile-numbers">
     <div><b>★ {data.endlessBest.toLocaleString('ru')}</b>Бесконечная игра</div>
     <div><b>{data.wins+data.losses+data.draws?Math.round(100*data.wins/(data.wins+data.losses+data.draws))+'%':'—'}</b>Побед в рейтинге</div>

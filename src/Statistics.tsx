@@ -8,7 +8,7 @@ import {BOT_LEVELS,type Difficulty} from './bot';
 import {modName} from './Modifiers';
 import {botStats,readBotHistory,type BotRecord} from './botHistory';
 
-type Entry={participants?:Participant[];replay?:number;code:string;round:number;mode:string;score:number;opponentScore:number;place:number|null;players:number;result:string;ended:number;reason:string|null};
+type Entry={accuracy?:number;participants?:Participant[];replay?:number;code:string;round:number;mode:string;score:number;opponentScore:number;place:number|null;players:number;result:string;ended:number;reason:string|null};
 type Data={points?:RatingPoint[];rating:number;totals:{matches:number;totalScore:number;bestScore:number;wins:number;losses:number;draws:number};modes:{mode:string;matches:number}[];history:Entry[]};
 const modes:Record<string,string>={attack:'Заморозка',gold:'Золотые клетки',mixed:'Заморозка + золото',friendly:'Дружеская дуэль',ranked:'Рейтинговая дуэль',race:'Гонка',team:'Командный бой',teamBots:'Команда против ботов',coop:'Товарищество',daily:'Испытание дня'};
 const outcome=(e:Entry)=>e.result==='win'?'Победа':e.result==='loss'?'Поражение':e.result==='draw'?'Ничья':e.result==='left'?'Выход':e.place?`${e.place}-е место`:'Завершено';
@@ -34,7 +34,7 @@ export function Statistics({id,records}:{id:string;records:TrainingRecords}){
  const [search,setSearch]=useState('');
  const normalize=(text:string)=>text.trim().toLowerCase().replaceAll('ё','е');
  const query=normalize(search);
- const matches=data?[...data.history.map(e=>({participants:e.participants??[],open:e.replay?()=>loadReplay(e):null,key:e.code+':'+e.round,ended:e.ended,title:modes[e.mode]??e.mode,result:outcome(e)+(e.round>1?` · раунд ${e.round}`:''),score:e.score})),...botHistory.map(e=>({participants:[] as Participant[],open:e.replay?.some(p=>p.game.review)?()=>show(e.replay!):null,key:e.key,ended:e.ended,title:'Бот · '+(BOT_LEVELS[e.difficulty as Difficulty]?.name??e.difficulty)+(e.attack||e.gold?' · '+modName(e):''),result:e.result==='win'?'Победа':e.result==='loss'?'Поражение':'Ничья',score:e.score}))]
+ const matches=data?[...data.history.map(e=>({participants:e.participants??[],open:e.replay?()=>loadReplay(e):null,key:e.code+':'+e.round,ended:e.ended,title:(modes[e.mode]??e.mode)+(e.accuracy!=null?' · точность '+e.accuracy.toLocaleString('ru')+'%':''),result:outcome(e)+(e.round>1?` · раунд ${e.round}`:''),score:e.score})),...botHistory.map(e=>({participants:[] as Participant[],open:e.replay?.some(p=>p.game.review)?()=>show(e.replay!):null,key:e.key,ended:e.ended,title:'Бот · '+(BOT_LEVELS[e.difficulty as Difficulty]?.name??e.difficulty)+(e.attack||e.gold?' · '+modName(e):''),result:e.result==='win'?'Победа':e.result==='loss'?'Поражение':'Ничья',score:e.score}))]
   .filter(e=>(!replaysOnly||e.open)&&[e.title,e.result,...e.participants.map(p=>p.name)].some(t=>normalize(t).includes(query)))
   .sort((a,b)=>b.ended-a.ended).slice(0,50):[];
  const wins=matches.filter(m=>m.result.startsWith('Победа')).length;

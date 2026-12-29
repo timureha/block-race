@@ -12,7 +12,11 @@ function setup(options={},count=2){
  const post=(i,body)=>api('POST',ids[i],{code,...body});
  const read=(i=0)=>api('GET',ids[i],{code}).body;
  const edit=fn=>{const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);fn(room);db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);};
- function finish(i=0){const r=read(i);edit(room=>{for(const p of room.players)p.game.pieces=[0,0,0];room.players[i].game.score=room.target-1;});return post(i,{action:'move',round:r.round,slot:0,x:0,y:0,score:r.target-1});}
+ function finish(i=0){const r=read(i);edit(room=>{for(const p of room.players){
+   p.game.pieces=[0,0,0];
+   // Model equally accurate, active players for base streak and penalty tests.
+   if(room.ranked){p.aim={sum:300,moves:3,prior:p.aim?.prior??null};p.game.score=80}
+  }room.players[i].game.score=room.target-1;});return post(i,{action:'move',round:r.round,slot:0,x:0,y:0,score:r.target-1});}
  return {db,code,post,read,edit,finish,advance(ms){time+=ms},restart(){api=createRoomService(db,()=>time)}};
 }
 

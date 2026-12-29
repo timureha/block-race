@@ -245,7 +245,7 @@ test('rating graph stores actual deltas once, independently for both players, an
   for(const i of [0,1]){
    const {points,rating}=api('POST',ids[i],{action:'history'}).body;
    assert.equal(points.length,1);assert.equal(points[0].rating,rating);
-   assert.equal(points[0].delta,i?-25:25);
+   assert.equal(points[0].delta,i?-25:15);
    assert.equal(points[0].opponent,i?'Аня':'Макс');
    assert.equal(points[0].ended,16000);
   }

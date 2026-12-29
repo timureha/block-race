@@ -5,11 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='rewards-1';
+const release='profiles-2';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
+  <h3>Титулы и график Эло</h3>
+  <p>В профиле выберите титул и закрепите до трёх достижений. В статистике нажмите на точку графика, чтобы увидеть соперника и изменение рейтинга за дуэль. График учитывает партии с этого обновления.</p>
   <h3>Неделя наград</h3>
   <p>Заходи каждый день и получи 100 монет за неделю. Календарь доступен в профиле.</p>
   <p>Повышение уровня и серии из 5, 10, 15 и 20 очисток получили особые анимации. В магазине и профиле появилась редкость предметов.</p>

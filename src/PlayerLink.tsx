@@ -1,3 +1,5 @@
+import {Honors} from './Showcase';
+import type {Showcase} from './profileAwards';
 import {Viewer} from './Viewer';
 import {useContext} from 'react';
 import {Level} from './Level';
@@ -10,18 +12,26 @@ import {Rank} from './Rank';
 import {badges} from './Progress';
 
 export type Participant={self?:number|boolean;name:string;publicId:string};
-type Profile={xp:number;frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
+type Profile={showcase?:Showcase;xp:number;frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
 
 export function SharedProfile({viewer,countdown}:{viewer:string;countdown:number}){
  const [key,setKey]=useState(()=>/^#player=([a-f0-9]{64})$/.exec(location.hash)?.[1]);
  useEffect(()=>{
+  const openProfile=()=>{
+   const next=/^#player=([a-f0-9]{64})$/.exec(location.hash)?.[1];
+   if(next)setKey(next);
+  };
+  window.addEventListener('hashchange',openProfile);
+  return()=>window.removeEventListener('hashchange',openProfile);
+ },[]);
+ useEffect(()=>{
   if(!key)return;
   if(location.hash==='#player='+key)history.replaceState(null,'',location.pathname+location.search);
   if(countdown>0&&countdown<=5)setKey(undefined);
  },[key,countdown]);
- return key?createPortal(<PlayerCard viewer={viewer} player={{name:'Профиль игрока',publicId:key}} close={()=>setKey(undefined)}/>,document.body):null;
+ return key?createPortal(<PlayerCard key={key} viewer={viewer} player={{name:'Профиль игрока',publicId:key}} close={()=>setKey(undefined)}/>,document.body):null;
 }
 
 export function ShareProfile({publicId}:{publicId?:string}){
@@ -93,6 +103,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
   <button className="close icon" aria-label="Закрыть профиль" onClick={close}><X size={20}/></button>
   <ProfileTop player={player.publicId} frame={data?.frame??'none'} name={data?.name??player.name}/>
   {error?<><p role="alert">{error}</p><button className="secondary" onClick={()=>retry(attempt+1)}>Повторить</button></>:!data?<p role="status">Загружаем профиль…</p>:<>
+   {data.showcase&&<Honors value={data.showcase}/>}
    <div className="public-rank"><strong>{data.rating.toLocaleString('ru')} Эло</strong><Rank rating={data.rating}/></div>
    {data.xp!=null&&<Level xp={data.xp}/>}
    <div className="profile-numbers">

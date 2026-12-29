@@ -1,3 +1,5 @@
+import {RatingChart} from './Showcase';
+import type {RatingPoint} from './profileAwards';
 import {PlayerLink,type Participant} from './PlayerLink';
 import {useEffect,useState} from 'react';
 import {MatchReview,type ReplayPlayer} from './MatchReview';
@@ -7,7 +9,7 @@ import {modName} from './Modifiers';
 import {botStats,readBotHistory,type BotRecord} from './botHistory';
 
 type Entry={participants?:Participant[];replay?:number;code:string;round:number;mode:string;score:number;opponentScore:number;place:number|null;players:number;result:string;ended:number;reason:string|null};
-type Data={totals:{matches:number;totalScore:number;bestScore:number;wins:number;losses:number;draws:number};modes:{mode:string;matches:number}[];history:Entry[]};
+type Data={points?:RatingPoint[];rating:number;totals:{matches:number;totalScore:number;bestScore:number;wins:number;losses:number;draws:number};modes:{mode:string;matches:number}[];history:Entry[]};
 const modes:Record<string,string>={attack:'Заморозка',gold:'Золотые клетки',mixed:'Заморозка + золото',friendly:'Дружеская дуэль',ranked:'Рейтинговая дуэль',race:'Гонка',team:'Командный бой',teamBots:'Команда против ботов',coop:'Товарищество',daily:'Испытание дня'};
 const outcome=(e:Entry)=>e.result==='win'?'Победа':e.result==='loss'?'Поражение':e.result==='draw'?'Ничья':e.result==='left'?'Выход':e.place?`${e.place}-е место`:'Завершено';
 
@@ -37,6 +39,7 @@ export function Statistics({id,records}:{id:string;records:TrainingRecords}){
   .sort((a,b)=>b.ended-a.ended).slice(0,50):[];
  const wins=matches.filter(m=>m.result.startsWith('Победа')).length;
  return <>{players&&<><MatchReview players={players} id="you"/><button className="secondary" onClick={()=>show(null)}>← К истории</button></>}<div hidden={!!players}><h2>Статистика и история</h2>{error?<p role="status">{error}</p>:!data?<p role="status">Загружаем результаты…</p>:<>
+  {data.points&&<RatingChart points={data.points} rating={data.rating}/>}
   <div className="stats-grid"><div><b>{data.totals.matches+botHistory.length}</b><span>матчей</span></div><div><b>{data.totals.wins+botHistory.filter(e=>e.result==='win').length}</b><span>побед</span></div><div><b>{Math.max(data.totals.bestScore,...botHistory.map(e=>e.score)).toLocaleString('ru')}</b><span>лучший счёт</span></div><div><b>{(data.totals.totalScore+botHistory.reduce((sum,e)=>sum+e.score,0)).toLocaleString('ru')}</b><span>всего очков</span></div></div>
   <p>Онлайн: {data.totals.matches} · С ботом: {botHistory.length} · Поражения: {data.totals.losses+botHistory.filter(e=>e.result==='loss').length} · Ничьи: {data.totals.draws+botHistory.filter(e=>e.result==='draw').length}</p>
   <p>{data.modes.map(m=>`${modes[m.mode]??m.mode}: ${m.matches}`).join(' · ')||'Онлайн-матчей пока нет'}</p>

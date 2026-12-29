@@ -209,3 +209,45 @@ test('team spectator prefers active allies and switches to rivals when needed',(
  players[1].game.over=true;
  assert.deepEqual(spectators(players,'me'),[]);
 });
+
+test('profile titles and ordered showcase enforce earned badges and persist for visitors',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  let api=createRoomService(db);
+  const post=(action,params={})=>api('POST',ids[0],{action,...params});
+  const {publicId}=post('profile',{details:true}).body;
+  const save=(title,pins)=>post('showcase',{showcase:{title,pins}});
+  assert.equal(save(0,[]).status,400);
+  post('sync-progress',{badges:15,endlessBest:1000});
+  for(const [title,pins] of [[null,[1,1]],[1,[2,0,1,3]],[2,[5]],[6,[]],['1',[]],[null,[-1]]])assert.equal(save(title,pins).status,400);
+  assert.equal(save(2,[1,0,3]).status,200);
+  api=createRoomService(db);
+  const publicView=()=>api('POST',ids[1],{action:'public-profile',publicId}).body;
+  assert.deepEqual(publicView().showcase,{title:2,pins:[1,0,3]});
+  assert.deepEqual(post('profile',{details:true}).body.showcase,publicView().showcase);
+  assert.equal(save(null,[]).status,200);
+  assert.deepEqual(publicView().showcase,{title:null,pins:[]});
+ }finally{db.close()}
+});
+test('rating graph stores actual deltas once, independently for both players, and skips casual games',()=>{
+ const db=new DatabaseSync(':memory:');let now=10000;
+ try{
+  let api=createRoomService(db,()=>now);
+  for(const ranked of [true,false]){
+   const {code}=api('POST',ids[0],{action:'create',name:'Аня',ranked}).body;
+   api('POST',ids[1],{action:'join',name:'Макс',code});
+   now+=6000;
+   api('POST',ids[1],{action:'resign',code});
+   api('GET',ids[0],{code});api('POST',ids[1],{action:'resign',code});
+   now+=4000000;
+  }
+  api=createRoomService(db,()=>now);
+  for(const i of [0,1]){
+   const {points,rating}=api('POST',ids[i],{action:'history'}).body;
+   assert.equal(points.length,1);assert.equal(points[0].rating,rating);
+   assert.equal(points[0].delta,i?-25:25);
+   assert.equal(points[0].opponent,i?'Аня':'Макс');
+   assert.equal(points[0].ended,16000);
+  }
+ }finally{db.close()}
+});

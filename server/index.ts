@@ -114,6 +114,9 @@ const server=createServer(async(req,res)=>{
    if(url.pathname==='/api/wallet'&&result.status===200&&(('created' in result&&result.created)||input.action==='redeem-referral'||input.action==='claim-login')){
     try{await save()}catch{res.writeHead(503).end(JSON.stringify({error:'Не удалось подтвердить сохранение. Открой приглашения ещё раз.'}));return}
    }
+   if(url.pathname==='/api/room'&&input.action==='showcase'&&result.status===200){
+    try{await save()}catch{res.writeHead(503).end(JSON.stringify({error:'Не удалось подтвердить сохранение. Попробуйте ещё раз.'}));return}
+   }
    if(url.pathname==='/api/wallet'&&'frame' in result.body&&typeof result.body.frame==='string')cacheFrame(publicId(auth),result.body.frame);
    if(url.pathname==='/api/room'&&input.action==='public-profile'&&result.status===200){
     const frame=await wallet.frame(String(input.publicId)).catch(()=>'none');

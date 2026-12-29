@@ -1,0 +1,28 @@
+.honors{display:grid;justify-items:center;gap:7px;margin:5px 0 8px}
+.honors:empty{display:none}
+.honors strong,.edit-honors{display:flex;align-items:center;justify-content:center;gap:5px}
+.honors strong{font-size:14px;color:var(--lime)}
+.honors>div{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.honors span{font-size:11px;font-weight:700;background:linear-gradient(120deg,#ffbf322e,#f68b1314);padding:5px 7px;border:1px solid #c9913550;border-radius:12px}
+.edit-honors{margin:auto}
+.honor-picker,.elo-chart{border-radius:16px;background:linear-gradient(145deg,#6abeb51a,#8587e80c);border:1px solid var(--line);padding:11px;margin:10px 0;text-align:left}
+.honor-picker p,.elo-chart p{font-size:12px;line-height:1.45;margin:9px 0}
+.honor-tabs .primary{margin:0!important}
+.honor-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.honor-picker button:not(.primary),.elo-chart button{background:var(--surface);border:1px solid var(--line);border-radius:10px;font-weight:700;font-size:13px;color:inherit;padding:8px}
+.honor-picker button[aria-pressed=true],.elo-chart button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:var(--hover)}
+.honor-list{display:grid;gap:5px;max-height:min(32dvh,280px);overflow:auto;margin:10px 0}
+.honor-list button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}
+.honor-list button:disabled{opacity:.66}
+.honor-list svg{flex:none}
+.honor-list small,.elo-chart small{display:block;font-size:11px;line-height:1.35;font-weight:500;margin-top:3px;color:var(--ink)}
+.elo-chart .elo-top,.elo-chart .elo-step{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.elo-top strong{font-size:18px}
+.elo-top span{font-size:13px}
+.elo-rise{color:var(--lime)}
+.elo-loss{color:#f77476}
+body[data-theme=light] .elo-loss{color:#aa2737}
+.elo-chart button{display:inline-grid;place-items:center;min-width:32px;min-height:32px;padding:5px;margin:1px}
+.elo-chart>svg{width:100%;height:auto;display:block;color:var(--lime);cursor:pointer}
+.elo-step div{text-align:center;min-width:0;font-size:14px}
+.elo-step small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,4 +1,5 @@
 import {BOT_LEVELS,chooseBotMove,type Difficulty} from '../src/bot.ts';
+import {validShowcase,type Showcase} from '../src/profileAwards.ts';
 import {experience} from './experience.ts';
 import {setupCoins} from './wallet.ts';
 import {badges as badgeList} from '../src/badges.ts';
@@ -14,7 +15,7 @@ import {appearance,botStyle,moveArt,type StyledPlayer} from '../src/playerStyle.
 export type Player=StyledPlayer & {cpu?:boolean;nextMove?:number;activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={unrewarded?:boolean;botSize?:number;botLevel?:Difficulty;gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;endedActors?:string[];coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;winCoins?:number;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
-type Input={appearance?:unknown;botSize?:number;botLevel?:Difficulty;path?:string;recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
+type Input={showcase?:unknown;appearance?:unknown;botSize?:number;botLevel?:Difficulty;path?:string;recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
 type ChatMessage={id:string;round:number;actor:number;sender:string;name:string;text:string;time:number};
 class ApiError extends Error{status:number;constructor(message:string,status=400){super(message);this.status=status;}}
 export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./push.ts').Sender){
@@ -66,6 +67,13 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
  CREATE INDEX IF NOT EXISTS events_for_player ON friend_events(recipient,seq);`);
  db.exec(`CREATE TABLE IF NOT EXISTS excluded_matches(code TEXT,round INTEGER,PRIMARY KEY(code,round));
  CREATE TABLE IF NOT EXISTS record_growth(id TEXT PRIMARY KEY,day TEXT,baseline INTEGER)`);
+ db.exec(`CREATE TABLE IF NOT EXISTS showcases(id TEXT PRIMARY KEY,selection TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS rating_points(id TEXT,code TEXT,round INTEGER,rating INTEGER,delta INTEGER,ended INTEGER,opponent TEXT,PRIMARY KEY(id,code,round));
+ CREATE INDEX IF NOT EXISTS rating_points_player ON rating_points(id,ended DESC)`);
+ function showcase(id:string):Showcase{
+  const saved=db.prepare('SELECT selection FROM showcases WHERE id=?').get(id);
+  return saved?JSON.parse(String(saved.selection)):{title:null,pins:[]};
+ }
  const {awardBadge,awardWin}=setupCoins(db);
  function contacts(id:string){
   return db.prepare(`SELECT name,publicId,
@@ -90,7 +98,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
    COALESCE(SUM(a.result='draw'),0) AS draws
    FROM match_history a JOIN match_history b USING(code,round)
    WHERE a.id=? AND b.id=? AND a.mode IN ('friendly','ranked','attack','mixed','gold')`).get(viewer,target);
-  return {...info,xp:experience(db,target),friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),rankedWins:rankedStreak(target),versus};
+  return {...info,showcase:showcase(target),xp:experience(db,target),friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),rankedWins:rankedStreak(target),versus};
  }
  function profile(id:string,name?:string):Rating{if(db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id).changes)register.run(id,publicId(id));if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
  function leaderboard(id:string){
@@ -142,7 +150,8 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
  }}}
  function playerHistory(id:string){const rows=db.prepare('SELECT code,round,mode,score,opponent_score AS opponentScore,place,players,result,ended,reason,EXISTS(SELECT 1 FROM match_replays r WHERE r.code=match_history.code AND r.round=match_history.round) AS replay FROM match_history WHERE id=? ORDER BY ended DESC,code DESC,round DESC LIMIT 50').all(id);const totals=db.prepare("SELECT COUNT(*) AS matches,COALESCE(SUM(score),0) AS totalScore,COALESCE(MAX(score),0) AS bestScore,COALESCE(SUM(result='win'),0) AS wins,COALESCE(SUM(result='loss'),0) AS losses,COALESCE(SUM(result='draw'),0) AS draws FROM match_history WHERE id=?").get(id);const modes=db.prepare('SELECT mode,COUNT(*) AS matches FROM match_history WHERE id=? GROUP BY mode').all(id);const participants=db.prepare('SELECT name,publicId FROM match_history JOIN ratings USING(id) JOIN public_profiles USING(id) WHERE code=? AND round=? AND id<>? ORDER BY name');
   const history=rows.map(row=>({...row,participants:participants.all(row.code,row.round,id)}));
-  return {totals,modes,history};}
+  const points=db.prepare('SELECT rating,delta,ended,opponent FROM rating_points WHERE id=? ORDER BY ended DESC,rowid DESC LIMIT 50').all(id).reverse();
+  return {totals,modes,history,points,rating:profile(id).rating};}
  for(const row of db.prepare('SELECT code,data FROM rooms').all() as {code:string;data:string}[]){try{const room=JSON.parse(row.data) as Room;if(room.finished||room.players.some(p=>p.left))archiveRoom(row.code,room,[]);}catch{}}
  function initializeBots(room:Room){
   if(!room.botSize||!room.botLevel||room.start===null||room.finished)return;
@@ -233,6 +242,8 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
      if(win)room.winCoins=rankedCoins(previous);
      const rating=Math.max(0,before.rating+(draw?0:win?rankedPrize(previous):-rankedPenalty(before.rating)));
      db.prepare('UPDATE ratings SET rating=?,wins=wins+?,losses=losses+?,draws=draws+? WHERE id=?').run(rating,Number(win),Number(!draw&&!win),Number(draw),p.id);
+     db.prepare('INSERT OR IGNORE INTO rating_points(id,code,round,rating,delta,ended,opponent) VALUES(?,?,?,?,?,?,?)')
+      .run(p.id,code,room.round??1,rating,rating-before.rating,room.end??now(),room.players.find(other=>other.id!==p.id)!.name);
      room.ratingDeltas.push(rating-before.rating);room.ratingAfter.push(rating);
     }room.rated=true;
    }
@@ -374,11 +385,18 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
     badgeList.forEach(([label],i)=>{if(freshBits&(1<<i))send?.(id,'badge','Получено достижение «'+label+'»','badge-'+i)});
     return {status:200,body:acceptedBest<endlessBest?{ok:true,partial:true}:{ok:true}};
    }
+   if(input.action==='showcase'){
+    const mask=Number(db.prepare('SELECT badges FROM public_profiles WHERE id=?').get(id)?.badges??0);
+    if(!validShowcase(input.showcase,mask))throw new ApiError('Выберите открытый титул и до трёх разных достижений.');
+    const {title,pins}=input.showcase;
+    db.prepare('INSERT OR REPLACE INTO showcases VALUES(?,?)').run(id,JSON.stringify({title,pins}));
+    return {status:200,body:{title,pins}};
+   }
    if(input.action==='profile'){
     const base=profile(id,input.name);
     if(input.details!==true)return {status:200,body:base};
     const rankedWins=rankedStreak(id);
-    return {status:200,body:{...base,xp:experience(db,id),publicId:publicId(id),rankedWins,nextPrize:rankedPrize(rankedWins)}};
+    return {status:200,body:{...base,showcase:showcase(id),badges:Number(db.prepare('SELECT badges FROM public_profiles WHERE id=?').get(id)?.badges??0),xp:experience(db,id),publicId:publicId(id),rankedWins,nextPrize:rankedPrize(rankedWins)}};
    }
    if(input.action==='recover'){
     for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=? ORDER BY created DESC').all(now()-86400000) as {code:string;data:string}[]){

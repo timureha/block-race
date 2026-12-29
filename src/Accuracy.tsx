@@ -1,6 +1,6 @@
 import './accuracy.css';
 
-export type Aim={accuracy?:number;accuracyMoves?:number;accuracyBefore?:number|null};
+export type Aim={ratingDelta?:number;accuracy?:number;accuracyMoves?:number;accuracyBefore?:number|null};
 export type AccuracyProfile={averageAccuracy?:number|null;accuracyMatches?:number};
 const percent=(n:number)=>n.toLocaleString('ru',{maximumFractionDigits:1})+'%';
 export function AverageAccuracy({data}:{data:AccuracyProfile}){
@@ -18,7 +18,7 @@ export function AccuracyResult({me,rival,bonus,won}:{me:Side;rival:Side;bonus?:n
  return <section className="accuracy-result">
   <div><small>Игрок</small><small>Очки</small><small>Точность</small></div>
   {side(me,'Вы')}{side(rival,rival.name)}
-  {won&&bonus===20&&<small>Бонус +20% · Средняя до матча: вы {percent(me.accuracyBefore!)}, соперник {percent(rival.accuracyBefore!)}</small>}
+  {won&&bonus===20&&<small>Бонус +20%{me.ratingDelta===50?' · лимит 50 Эло':''} · Средняя до матча: вы {percent(me.accuracyBefore!)}, соперник {percent(rival.accuracyBefore!)}</small>}
   {won&&bonus===-40&&<small>−40% · Нет средней у соперника · {(rival.accuracyMoves??0)<3?'меньше трёх ходов':'точность ниже 20%'}</small>}
  </section>
 }

@@ -391,3 +391,19 @@ test('ranked analysis stays private until finish, snapshots averages, pays once 
  assert.equal(finish.players[0].accuracyMoves,0);
  assert.equal(finish.players[0].accuracyBefore,profile.averageAccuracy);
 });
+
+import {chooseBotMove} from '../src/bot.ts';
+import {buildSequence} from '../src/game.ts';
+test('calibration: strong play on a fixed ranked tray sequence scores at least 90%',()=>{
+ const seed=22,sequence=buildSequence(seed,1000);
+ let game=fresh(seed,false,sequence),sum=0;
+ for(let i=0;i<35;i++){
+  const move=chooseBotMove(game,seed,sequence,'hard');
+  assert.ok(move);
+  const value=moveAccuracy(game,move);
+  assert.ok(value>=0&&value<=100);
+  sum+=value;
+  game=resolvePlacement(game,seed,move.slot,move.x,move.y,sequence).game;
+ }
+ assert.ok(sum/35>=90);
+});

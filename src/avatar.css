@@ -1,0 +1,15 @@
+.game-settings{display:grid;gap:9px}
+.modal .game-settings button.secondary,.modal .identity,.modal .photo-file{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0;min-height:46px;border-radius:14px;font-weight:700;cursor:pointer}
+.modal .identity,.modal .photo-file{background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:1px solid color-mix(in srgb,currentColor 14%,transparent);padding:10px 14px}
+.modal .identity b{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:left;white-space:nowrap}
+.modal .identity .portrait{width:50px;height:50px;flex:none}
+.face-mini{display:inline-grid;place-items:center;flex:none;width:23px;height:23px;font:700 12px sans-serif;border-radius:50%;background:color-mix(in srgb,currentColor 13%,transparent)}
+.face-image,.face-list img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+body .avatar:has(.face-image),body .portrait:has(.face-image){padding:0}
+.avatar-edit{margin:8px 0 14px}
+.face-list{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px}
+.modal .face-list button{display:block;padding:0;aspect-ratio:1;width:100%;height:auto;border-radius:50%;border:0;background:transparent}
+.face-list button[aria-pressed=true]{outline:3px solid var(--lime);outline-offset:3px}
+.modal .photo-file input{display:none}
+.avatar-edit canvas{display:block;touch-action:none;width:min(192px,65%);aspect-ratio:1;border-radius:50%;margin:16px auto;cursor:grab}
+.modal .avatar-edit input[type=range]{width:100%;height:30px;padding:0;accent-color:var(--lime)}

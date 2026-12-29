@@ -11,9 +11,9 @@ const defaults:Record<Category,string>={skin:'default',theme:'dark',frame:'none'
 const storage={skin:'block-skin',theme:'block-theme-v1'};
 
 
-export function ShopButton({open,frame,name}:{open:()=>void;frame:string;name:string}){
+export function ShopButton({open}:{open:()=>void}){
  return <button className="shop-link" onClick={open}>
-  <span className="portrait" data-frame={frame}>{name[0]?.toUpperCase()||'?'}</span>
+  <ShoppingBag size={22}/>
   <span><b>Магазин</b><small>Блоки, темы и рамки</small></span><ChevronRight size={19}/>
  </button>
 }

@@ -1,7 +1,8 @@
 import {useSocial,friendship,activities} from './friends';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {UserRound,X,Star,Share2,Copy} from 'lucide-react';
+import {Face} from './Avatar';
+import {X,Star,Share2,Copy} from 'lucide-react';
 import {Rank} from './Rank';
 import {badges} from './Progress';
 
@@ -43,7 +44,7 @@ export function PlayerLink({viewer,player}:{viewer:string;player:Participant}){
  const [open,setOpen]=useState(false);
  if(!player.publicId)return <b>{player.name}</b>;
  return <><button type="button" className="player-link" aria-label={'Профиль игрока '+player.name} onClick={()=>setOpen(true)}>
-  <UserRound size={14} aria-hidden="true"/><span>{player.name}</span>
+  <i className="face-mini"><Face name={player.name} player={player.publicId}/></i><span>{player.name}</span>
  </button>{open&&createPortal(<PlayerCard viewer={viewer} player={player} close={()=>setOpen(false)}/>,document.body)}</>
 }
 
@@ -85,7 +86,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)close();
  }}>
   <button className="close icon" aria-label="Закрыть профиль" onClick={close}><X size={20}/></button>
-  {data?.frame&&data.frame!=='none'&&<div className="portrait" data-frame={data.frame} aria-hidden="true">{data.name[0]?.toUpperCase()}</div>}
+  <div className="portrait" data-frame={data?.frame??"none"} aria-hidden="true"><Face player={player.publicId} name={player.name}/></div>
   <h2>{data?.name??player.name}</h2>
   {error?<><p role="alert">{error}</p><button className="secondary" onClick={()=>retry(attempt+1)}>Повторить</button></>:!data?<p role="status">Загружаем профиль…</p>:<>
    <div className="public-rank"><strong>{data.rating.toLocaleString('ru')} Эло</strong><Rank rating={data.rating}/></div>

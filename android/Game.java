@@ -12,6 +12,14 @@ import java.io.*;
 public class Game extends Activity {
  static final String SITE="https://block-race-5mwu.onrender.com/";
  WebView page;
+ ValueCallback<Uri[]> picker;
+ @Override protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request!=42||picker==null)return;
+  Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+  picker.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())?new Uri[]{uri}:null);
+  picker=null;
+ }
  static final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
  Updates updates;
  volatile boolean mounted,dead;
@@ -60,7 +68,15 @@ public class Game extends Activity {
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   s.setSupportZoom(false);
   CookieManager.getInstance().setAcceptThirdPartyCookies(page,false);
-  page.setWebChromeClient(new WebChromeClient());
+  page.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+    if(picker!=null)picker.onReceiveValue(null);
+    picker=callback;
+    try{startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),42);}
+    catch(ActivityNotFoundException e){picker=null;callback.onReceiveValue(null);}
+    return true;
+   }
+  });
   page.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
     Uri u=r.getUrl();
@@ -80,7 +96,7 @@ public class Game extends Activity {
      if(file.endsWith(".webmanifest"))type="application/manifest+json";
      try{
       Map<String,String> headers=new HashMap<>();
-      headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'");
+      headers.put("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'");
       headers.put("Cache-Control","no-store");
       InputStream stream=updates.open(file);
       // Keep assets byte-identical to the site for delta checks, but skip remote fonts offline.

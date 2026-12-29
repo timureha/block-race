@@ -1,4 +1,4 @@
-import {Haptics} from './Haptics';
+
 import {useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useDrag} from './useDrag';
@@ -36,7 +36,7 @@ export function ControlSettings({value,onChange,onClose}:{value:DragSettings;onC
   {key:'touchLift',label:'Подъём над пальцем',hint:'Расстояние от пальца до нижнего края фигуры.'},
   {key:'mouseLift',label:'Подъём над курсором',hint:'Расстояние от курсора до центра фигуры.'},
  ];
- return <><h2>Управление</h2><Haptics/><DragTest settings={value}/>
+ return <><h2>Управление</h2><DragTest settings={value}/>
   <div className="control-settings">{fields.map(({key,label,hint})=><label title={hint} key={key} htmlFor={'drag-'+key}>
    <span>{label}<output htmlFor={'drag-'+key}>{key==='gain'?value[key].toFixed(2).replace('.',',')+'×':value[key]+' px'}</output></span>
    <input id={'drag-'+key} type="range" {...DRAG_LIMITS[key]} value={value[key]} onChange={e=>onChange({...value,[key]:Number(e.target.value)})}/>

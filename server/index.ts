@@ -1,3 +1,4 @@
+import {publicId} from './publicId.ts';
 import {createWallet} from './wallet.ts';
 import {makePush} from './push.ts';
 import {createServer} from 'node:http';
@@ -24,6 +25,8 @@ async function connectPush(){
  catch{console.warn('Push unavailable. Check Upstash configuration.');setTimeout(connectPush,60000).unref()}
 }
 await connectPush();
+db.exec('CREATE TABLE IF NOT EXISTS avatars (profile TEXT PRIMARY KEY, image BLOB, changed INTEGER)');
+const avatar=db.prepare('SELECT image,changed FROM avatars WHERE profile=?');
 const send:import('./push.ts').Sender=(...args)=>push?.send(...args);
 const roomApi=createRoomService(db,Date.now,send);
 const wallet=createWallet(db,process.env.UPSTASH_REDIS_REST_URL||process.env.UPSTASH_REDIS_REST_TOKEN?async(...args)=>{
@@ -45,6 +48,27 @@ const mime:Record<string,string>={'.txt':'text/plain; charset=utf-8','.apk':'app
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url||'/','http://localhost');
+  if(url.pathname==='/api/avatar'){
+   const auth=req.headers.authorization?.replace(/^Bearer /,'')||'';
+   const mine=/^[-a-zA-Z0-9]{20,80}$/.test(auth)&&account.allowed(auth,req.headers.cookie||'');
+   const key=mine?publicId(auth):url.searchParams.get('player')||'';
+   res.setHeader('Cache-Control','no-store');
+   res.setHeader('X-Content-Type-Options','nosniff');
+   if(!/^[a-f0-9]{64}$/.test(key)){res.writeHead(401).end();return}
+   const previous=avatar.get(key);
+   if(req.method==='GET'){
+    if(!previous){res.writeHead(204).end();return}
+    res.writeHead(200,{'Content-Type':'image/jpeg'}).end(previous.image as Uint8Array);return;
+   }
+   if(!mine||req.method!=='POST'){res.writeHead(403).end();return}
+   if(Date.now()-Number(previous?.changed??0)<2000){res.writeHead(429).end();return}
+   const chunks:Buffer[]=[];let size=0;
+   for await(const part of req){size+=part.length;if(size>49152){res.writeHead(413).end();return}chunks.push(part)}
+   const jpeg=Buffer.concat(chunks);
+   if(req.headers['content-type']!=='image/jpeg'||jpeg.length<100||jpeg.readUInt16BE()!==0xffd8||jpeg.readUInt16BE(size-2)!==0xffd9){res.writeHead(400).end();return}
+   db.prepare('INSERT OR REPLACE INTO avatars VALUES(?,?,?)').run(key,jpeg,Date.now());
+   await save();res.writeHead(204).end();return;
+  }
   const isAccount=url.pathname==='/api/account';
   if(isAccount||url.pathname==='/api/wallet'||url.pathname==='/api/push'||url.pathname==='/api/room'||url.pathname==='/api/lobby'){
    res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');

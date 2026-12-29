@@ -13,7 +13,7 @@
 .honor-picker button[aria-pressed=true],.elo-chart button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:var(--hover)}
 .honor-list{display:grid;gap:5px;max-height:min(32dvh,280px);overflow:auto;margin:10px 0}
 .honor-list button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px}
-.honor-list button:disabled{opacity:.66}
+.honor-list button:disabled{border-style:dashed}
 .honor-list svg{flex:none}
 .honor-list small,.elo-chart small{display:block;font-size:11px;line-height:1.35;font-weight:500;margin-top:3px;color:var(--ink)}
 .elo-chart .elo-top,.elo-chart .elo-step{display:flex;align-items:center;justify-content:space-between;gap:6px}

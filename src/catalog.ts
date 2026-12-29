@@ -7,7 +7,7 @@ export const rewards:Item[]=[
  {id:'tide',category:'frame',name:'Прилив',price:0,badge:7},
  {id:'runes',category:'effect',slot:'landing',name:'Руны',price:0,badge:3},
  {id:'voltage',category:'effect',slot:'motion',name:'Разряд',price:0,badge:1},
- {id:'treasure',category:'effect',slot:'full',name:'Золотой дождь',price:0,badge:5},
+ {id:'treasure',category:'effect',slot:'full',name:'Золотой ливень',price:0,badge:5},
 ];
 export const catalog:Item[]=[
  {id:'jelly',category:'skin',name:'Мармелад',price:40},

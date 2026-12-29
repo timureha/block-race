@@ -1,7 +1,7 @@
 .news p,.login-week p{font-size:13px;line-height:1.45;text-align:left}
 .news h3{margin:18px 0 6px;text-align:left}
 .new-mark,.rarity{display:inline-block;padding:3px 6px;border-radius:8px;font:700 10px/1.2 system-ui;white-space:nowrap}
-.tier-0{color:#d6e1ef;background:#364353}.tier-1{color:#acf1ff;background:#10416a}.tier-2{color:#eed4ff;background:#512987}.tier-3{color:#ffe386;background:#6c3906}.tier-4,.new-mark{color:#fff0f6;background:linear-gradient(110deg,#9f265e,#6640a5)}
+.tier-0{color:#d6e1ef;background:#364353}.tier-1{color:#acf1ff;background:#10416a}.tier-2{color:#eed4ff;background:#512987}.tier-3{color:#ffe386;background:#6c3906}body .modal small.new-mark,.tier-4,.new-mark{color:#fff0f6;background:linear-gradient(110deg,#9f265e,#6640a5)}
 .appearance button .rarity{font-size:9px;letter-spacing:-.25px;padding:2px 3px;max-width:100%;box-sizing:border-box}
 .login-week{margin:10px 0;border-radius:14px;padding:12px;background:linear-gradient(120deg,#eab3081b,#f59e0b09);border:1px solid #cb903953}
 .login-week summary{cursor:pointer;font-size:14px;text-align:left}

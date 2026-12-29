@@ -1,4 +1,4 @@
-.compact-app .game-nav .mode-nav-button{background:var(--lime)!important;color:#15200f!important;font-weight:850;flex:0 0 auto;padding:0 13px;border:0}
+.compact-app .game-nav .mode-nav-button{background:var(--lime)!important;color:var(--accent-ink)!important;font-weight:850;flex:0 0 auto;padding:0 13px;border:0}
 .compact-app .game-nav .mode-nav-button span{display:inline!important}
 .compact-app .game-nav .mode-nav-button svg{color:inherit}
 @media(max-width:480px){.compact-app .game-nav .mode-nav-button{padding:0 9px;font-size:13px}.compact-app .game-nav .mode-nav-button svg{display:none}.compact-app .game-nav{gap:4px}}
@@ -27,7 +27,7 @@
 .quick-music{display:flex;align-items:center}
 .quick-deck{position:fixed;top:calc(65px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(330px,94vw);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;z-index:2000;padding:14px;background:var(--panel);color:var(--text);border:1px solid #8886;border-radius:20px;box-shadow:0 12px 40px #0007}
 .quick-deck button{display:grid;place-items:center;min-height:40px;border-radius:12px}
-.quick-deck button.primary{background:var(--lime);color:#15200f}
+.quick-deck button.primary{background:var(--lime);color:var(--accent-ink)}
 .preferences .seek-song{font:12px monospace;white-space:nowrap;gap:6px}
 .preferences .seek-song input{min-width:0;width:100%;accent-color:var(--lime);touch-action:none}
 .preferences .deck button{display:grid;place-items:center}
@@ -59,7 +59,7 @@
 .fx-presets small{display:block;font-size:11px}
 .fx-stage{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:inline-size}
 .shop-art:has(.fx-stage){position:relative;overflow:hidden;background:#10192b}
-.fx-demo small{z-index:4}
+body .modal .fx-demo small{z-index:4;color:#f5f8ff;background:#111925ee;padding:3px 6px;border-radius:6px;max-width:95%;width:fit-content;margin:auto}
 .fx-stage.landing .fx-sample{width:min(65%,180px);left:50%;top:50%;transform:translate(-50%,-40%)}
 .fx-stage.landing .fx-tile{animation:land .18s ease-out both}
 .impact{position:absolute;width:12.5%;aspect-ratio:1;border:2px solid #95fff9;box-sizing:border-box;pointer-events:none;animation:impact-ring .42s ease-out both;border-radius:50%;box-shadow:0 0 9px #5edcff}

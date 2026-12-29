@@ -1,4 +1,5 @@
 import type {DatabaseSync} from 'node:sqlite';
+import {referrals} from './referrals.ts';
 import {experience} from './experience.ts';
 import {levelCoins,progress as levelProgress,trophies,trophy} from '../src/levels.ts';
 import {publicId} from './publicId.ts';
@@ -77,6 +78,7 @@ return {balance,ok,items[1] or 'none',(items[2] or '')..rewards,prev}`;
 
 type Redis=(...args:string[])=>Promise<any>;
 export function createWallet(db:DatabaseSync,remote?:Redis){
+ const refer=referrals(db);
  const insert=db.prepare('INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(?,?,?)');
  const pending=db.prepare('SELECT event,amount FROM coin_events WHERE owner=? AND synced=0');
  const mark=db.prepare('UPDATE coin_events SET synced=1 WHERE owner=? AND event=?');
@@ -130,6 +132,8 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
  async function api(id:string,input:Record<string,unknown>){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};
   const {action,run,level}=input;
+  if(action==='referrals')return refer(id);
+  if(action==='redeem-referral')return refer(id,input.code??'');
   let spend='',price:number=coins.revive,equip='';
   const item=findItem(input.item);
   if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;

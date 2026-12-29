@@ -233,3 +233,28 @@ test('level milestones pay retroactively once, cannot be bought and persist afte
  assert.equal((await restored.api(b,{action:'frame',item:'level-5'})).status,409);
  assert.equal((await call('balance')).body.frame,'level-5');
 });
+
+test('referrals pay both accounts once, survive reopening and reject self and circular invitations',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ let w=createWallet(db);
+ const c='coins-player-c-123456789012',d='coins-player-d-123456789012';
+ const info=async id=>(await w.api(id,{action:'referrals'})).body;
+ const redeem=(id,code)=>w.api(id,{action:'redeem-referral',code,amount:999});
+ const key=(await info(a)).code;
+ assert.match(key,/^[0-9A-F]{12}$/);
+ assert.equal((await redeem(a,key)).status,400);
+ assert.equal((await redeem(b,'bad')).status,400);
+ const results=await Promise.all([redeem(b,key.toLowerCase()),redeem(b,key)]);
+ assert.deepEqual(results.map(r=>r.status),[200,400]);
+ assert.equal(await balance(a,w),25);assert.equal(await balance(b,w),25);
+ w=createWallet(db);
+ assert.deepEqual(await info(a),{code:key,count:1,used:false});
+ assert.equal((await redeem(b,(await info(c)).code)).status,400);
+ assert.equal((await redeem(a,(await info(b)).code)).status,400);
+ assert.equal((await redeem(c,(await info(b)).code)).status,200);
+ assert.equal((await redeem(a,(await info(c)).code)).status,400);
+ assert.equal((await redeem(d,key)).status,200);
+ assert.equal((await info(a)).count,2);
+ assert.equal(await balance(a,w),50);assert.equal(await balance(b,w),50);
+ assert.equal(await balance(c,w),25);assert.equal(await balance(d,w),25);
+});

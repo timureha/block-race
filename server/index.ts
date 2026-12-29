@@ -98,9 +98,10 @@ const server=createServer(async(req,res)=>{
    }
    const auth=req.headers.authorization?.replace(/^Bearer /,'')||'';
    const cookie=req.headers.cookie||'';
+   const network=process.env.RENDER?String(req.headers['x-forwarded-for']||'').split(',').pop()!.trim():req.socket.remoteAddress||'';
    if(isAccount){
     if(req.method!=='POST'||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(403).end('{}');return}
-    const ip=process.env.RENDER?String(req.headers['x-forwarded-for']||'').split(',').pop()!.trim():req.socket.remoteAddress||'';
+    const ip=network;
     try{
      const reply=await account.api(auth,cookie,input,ip);
      if('cookie' in reply&&reply.cookie)res.setHeader('Set-Cookie',reply.cookie);
@@ -109,8 +110,8 @@ const server=createServer(async(req,res)=>{
     return;
    }
    if(!account.allowed(auth,cookie)){res.writeHead(401).end(JSON.stringify({error:'Войди в аккаунт заново'}));return}
-   const result=url.pathname==='/api/wallet'?await wallet.api(auth,input):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
-   if(url.pathname==='/api/wallet'&&result.status===200&&(('created' in result&&result.created)||input.action==='redeem-referral')){
+   const result=url.pathname==='/api/wallet'?await wallet.api(auth,input,network):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
+   if(url.pathname==='/api/wallet'&&result.status===200&&(('created' in result&&result.created)||input.action==='redeem-referral'||input.action==='claim-login')){
     try{await save()}catch{res.writeHead(503).end(JSON.stringify({error:'Не удалось подтвердить сохранение. Открой приглашения ещё раз.'}));return}
    }
    if(url.pathname==='/api/wallet'&&'frame' in result.body&&typeof result.body.frame==='string')cacheFrame(publicId(auth),result.body.frame);

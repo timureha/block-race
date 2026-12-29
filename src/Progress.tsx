@@ -31,6 +31,7 @@ export function useProgress(id:string,record:number,rating:{rankedWins:number}|n
   if(next.some((t,i)=>t&&!previous[i]))try{localStorage.setItem(key,JSON.stringify(next))}catch{}
  },[id,record,effect,ranked,hardWin]);
  const mask=earned.reduce((bits,date,i)=>date?bits|(1<<i):bits,0);
+ const limited=useRef('');
  const lastSynced=useRef('');
  const lastSent=useRef('');
  const latest=useRef('');
@@ -42,12 +43,13 @@ export function useProgress(id:string,record:number,rating:{rankedWins:number}|n
   if(!id)return;
   function sync(){
    const body=latest.current;
-   if(!body||lastSent.current===id+body)return;
+   const date=new Date().toISOString().slice(0,10);
+   if(!body||lastSent.current===id+body&&(!limited.current||limited.current===date))return;
    lastSent.current=id+body;
    const before=JSON.parse(lastSynced.current||'{}'),after=JSON.parse(body);
    const changed=after.badges!==(before.badges??0)||Math.floor(after.endlessBest/20)!==Math.floor((before.endlessBest??0)/20);
    fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+id},body,keepalive:true})
-    .then(r=>{if(!r.ok)lastSent.current='';else{lastSynced.current=body;if(changed)window.dispatchEvent(new Event('coins-earned'))}}).catch(()=>{lastSent.current=''});
+    .then(async r=>{if(!r.ok)lastSent.current='';else{const result=await r.json();const resumed=!!limited.current&&limited.current!==date;limited.current=result.partial?date:'';lastSynced.current=body;if(changed||resumed)window.dispatchEvent(new Event('coins-earned'))}}).catch(()=>{lastSent.current=''});
   }
   const timer=setTimeout(sync,500),interval=setInterval(sync,15000);
   window.addEventListener('pagehide',sync);

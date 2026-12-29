@@ -1,3 +1,4 @@
+import {Rarity} from './Extras';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
 import {EffectDemo,equipEffect,fx,slotNames} from './Effects';
@@ -72,7 +73,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
   {message&&<p role="status">{message}</p>}
   {preview?<div className="fitting">
    <div className="shop-art"><Sample item={preview} name={name}/></div>
-   <h3>{preview.name}</h3>
+   <h3>{preview.name}</h3><Rarity item={preview}/>
    <p>{preview.slot?slotNames[preview.slot]+' · Только визуальный эффект':preview.category==='frame'?'Рамку увидят другие игроки в твоём профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на твоём поле.'}</p>
    {preview.badge!==undefined&&<p>Награда за «{badges[preview.badge][0]}» · {badges[preview.badge][1]}</p>}
    {!owned&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
@@ -84,7 +85,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
    <p>{tab==='mine'?'Открыто '+catalog.filter(owns).length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
    <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{select(item);report('')}}>
     <span className="shop-art"><Sample item={item} name={name}/></span>
-    <b>{item.name}</b>
+    <b>{item.name}</b><Rarity item={item}/>
     {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:item.badge!==undefined?<small>★ За достижение</small>:<Gold value={item.price}/>}
    </button>)}</div>
   </>}

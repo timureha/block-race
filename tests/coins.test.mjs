@@ -83,7 +83,10 @@ test('failed remote sync keeps queued events and never spends the local balance'
 test('shop prices are authoritative, purchases permanent and scoped to their owner',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  const rooms=createRoomService(db),w=createWallet(db);
- rooms('POST',a,{action:'sync-progress',badges:1023,endlessBest:0});
+ // Seed previously verified milestones for the shop fixture.
+ rooms('POST',a,{action:'profile'});
+ db.prepare('UPDATE public_profiles SET badges=1023 WHERE id=?').run(a);
+ for(let i=0;i<10;i++)db.prepare('INSERT INTO coin_events(owner,event,amount) VALUES(?,?,20)').run(a,'badge:'+i);
  const buy=item=>w.api(a,{action:'buy',item,price:0,amount:999});
  assert.equal((await buy('cheat')).status,400);
  assert.equal((await w.api(a,{action:'frame',item:'royal'})).status,409);
@@ -257,4 +260,68 @@ test('referrals pay both accounts once, survive reopening and reject self and ci
  assert.equal((await info(a)).count,2);
  assert.equal(await balance(a,w),50);assert.equal(await balance(b,w),50);
  assert.equal(await balance(c,w),25);assert.equal(await balance(d,w),25);
+});
+
+test('seven UTC login days pay once each, wrap, and reset after a missed day',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ let now=Date.UTC(2026,11,28);
+ let wallet=createWallet(db,undefined,()=>now);
+ const call=async action=>(await wallet.api(a,{action})).body;
+ let sum=0;
+ for(let i=0;i<16;i++){
+  const day=i%7+1;
+  assert.deepEqual((await call('calendar')).day,day);
+  sum+=[5,5,10,10,15,20,35][day-1];
+  for(let j=0;j<2;j++){
+   const result=await call('claim-login');
+   assert.equal(result.login.day,day);assert.equal(result.balance,sum);
+   assert.equal((await call('calendar')).claimed,true);
+  }
+  now+=86400000;
+  wallet=createWallet(db,undefined,()=>now);
+ }
+ now+=86400000;
+ assert.equal((await call('calendar')).day,1);
+ assert.equal((await call('claim-login')).balance,sum+5);
+});
+test('server filters forged ranked badges and excessive cumulative daily record growth',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());let now=10000;const api=createRoomService(db,()=>now);
+ const sync=endlessBest=>api('POST',a,{action:'sync-progress',endlessBest,badges:472});
+ assert.equal(sync(0).status,200);
+ assert.equal(await balance(a,createWallet(db)),0);
+ assert.equal(sync(60000).status,200);
+ assert.equal(sync(110000).body.partial,true);
+ assert.equal(sync(Number.MAX_SAFE_INTEGER).body.partial,true);
+ assert.equal(api('POST',a,{action:'profile',details:true}).body.xp,5100);
+ now+=86400000;
+ assert.equal(sync(110000).body.partial,undefined);
+ assert.equal(api('POST',a,{action:'profile',details:true}).body.xp,5600);
+});
+test('fast surrender farming through a second opponent preserves history without increasing rank or XP',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());let now=100000;
+ const api=createRoomService(db,()=>now),wallet=createWallet(db);
+ for(let i=0;i<2;i++){
+  const rival=b+i;
+  const code=api('POST',a,{action:'create',ranked:true}).body.code;
+  api('POST',rival,{action:'join',code});now+=6000;
+  const room=JSON.parse(db.prepare('SELECT data FROM rooms WHERE code=?').get(code).data);
+  room.players[0].game.score=5;
+  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(room),code);
+  api('POST',rival,{action:'resign',code});
+  assert.equal(!!api('GET',a,{code}).body.unrewarded,i===1);
+ }
+ const profile=api('POST',a,{action:'profile',details:true}).body;
+ assert.equal(profile.rating,1025);assert.equal(profile.rankedWins,1);
+ assert.equal(profile.xp,25);assert.equal(await balance(a,wallet),15);
+ assert.equal(api('POST',a,{action:'history'}).body.totals.matches,2);
+});
+test('changing accounts does not bypass daily referral allowance on one network',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ const wallet=createWallet(db);
+ const code=(await wallet.api(a,{action:'referrals'})).body.code;
+ for(let i=0;i<4;i++){
+  const res=await wallet.api(b+i,{action:'redeem-referral',code},'network-test');
+  assert.equal(res.status,i<3?200:400);
+ }
+ assert.equal(await balance(a,wallet),75);
 });

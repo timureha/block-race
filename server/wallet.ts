@@ -1,4 +1,5 @@
 import type {DatabaseSync} from 'node:sqlite';
+import {weekPrizes} from '../src/calendar.ts';
 import {referrals} from './referrals.ts';
 import {experience} from './experience.ts';
 import {levelCoins,progress as levelProgress,trophies,trophy} from '../src/levels.ts';
@@ -77,7 +78,7 @@ local items=redis.call('HMGET',k,'frame','owned')
 return {balance,ok,items[1] or 'none',(items[2] or '')..rewards,prev}`;
 
 type Redis=(...args:string[])=>Promise<any>;
-export function createWallet(db:DatabaseSync,remote?:Redis){
+export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
  const refer=referrals(db);
  const insert=db.prepare('INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(?,?,?)');
  const pending=db.prepare('SELECT event,amount FROM coin_events WHERE owner=? AND synced=0');
@@ -129,11 +130,32 @@ export function createWallet(db:DatabaseSync,remote?:Redis){
   const owned=catalog.filter(unlocked).map(i=>i.id).concat(frames);
   return {tasks:progress,balance,ok:true,owned,frame:await frame(publicId(id))};
  }
- async function api(id:string,input:Record<string,unknown>){
+ function calendar(id:string,claim:boolean){
+  const time=clock(),date=utcDay(time);
+  const event='login:'+date;
+  const dayAt=(offset:number)=>'login:'+utcDay(time-offset*86400000);
+  const days=db.prepare('SELECT event,amount FROM coin_events WHERE owner=? AND event BETWEEN ? AND ? ORDER BY event DESC').all(id,dayAt(6),event);
+  const claimed=days[0]?.event===event;
+  let day=1;
+  // A completed week starts a new cycle even if no day was missed.
+  for(let offset=1;offset<=6;offset++){
+   const prior=days[claimed?offset:offset-1];
+   if(prior?.event!==dayAt(offset)||prior.amount===weekPrizes[6])break;
+   day++;
+  }
+  if(claim&&!claimed)insert.run(id,event,weekPrizes[day-1]);
+  return {date,day,claimed:claimed||claim};
+ }
+ async function api(id:string,input:Record<string,unknown>,network=''){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};
   const {action,run,level}=input;
   if(action==='referrals')return refer(id);
-  if(action==='redeem-referral')return refer(id,input.code??'');
+  if(action==='redeem-referral')return refer(id,input.code??'',network);
+  if(action==='calendar')return {status:200,body:calendar(id,false)};
+  if(action==='claim-login'){
+   const login=calendar(id,true);
+   try{return {status:200,body:{...await settle(id),login}}}catch{return {status:503,body:{}}}
+  }
   let spend='',price:number=coins.revive,equip='';
   const item=findItem(input.item);
   if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;

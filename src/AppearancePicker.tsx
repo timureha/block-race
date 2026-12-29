@@ -1,3 +1,4 @@
+import {Rarity} from './Extras';
 import {trophies,trophy} from './levels';
 import type {ReactNode} from 'react';
 import {LockKeyhole,Check} from 'lucide-react';
@@ -21,7 +22,7 @@ export function AppearancePicker({owned,active,busy,choose,category,icon}:Picker
     return <button type="button" key={item.id} data-skin={category==='skin'?item.id:undefined}
      title={label} aria-label={label}
      disabled={busy||locked&&!!trophy(item.id)} aria-pressed={selected} onClick={()=>choose(item)}>
-     {icon(item)}{item.name}{trophy(item.id)&&<small>Ур. {item.id.slice(6)}</small>}
+     {icon(item)}{item.name}<Rarity item={item}/>{trophy(item.id)&&<small>Ур. {item.id.slice(6)}</small>}
      {locked?<LockKeyhole className="item-mark" size={14} aria-hidden="true"/>:selected?<Check className="item-mark" size={14} aria-hidden="true"/>:null}
     </button>
    })}

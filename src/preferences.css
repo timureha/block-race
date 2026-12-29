@@ -43,13 +43,51 @@ body[data-pulse=false] .board-wrap.celebrate{animation:none!important}
 @keyframes shock{from{opacity:1;transform:translate(-50%,-50%) scale(.1)}to{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
 [data-motion=blast] .spark{animation-name:blast-out;box-shadow:0 0 8px currentColor!important}
 @keyframes blast-out{from{opacity:1;transform:scale(1.6)}to{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(270deg) scale(.3)}}
-[data-motion=laser] .fx-core{height:3px;background:currentColor;box-shadow:0 0 8px currentColor,0 0 16px currentColor;animation:beam .48s ease-out}
-@keyframes beam{0%{opacity:1;transform:translate(-50%,-50%) scale(.1,6)}35%{opacity:1;transform:translate(-50%,-50%) scale(2,1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1,12)}}
-[data-motion=laser] .spark{animation-name:laser-out}
-@keyframes laser-out{0%{opacity:1;transform:scale(.4,2)}60%{opacity:1;transform:translateY(var(--dy)) scale(.35,2)}100%{opacity:0;transform:translateY(var(--dy)) scale(.1)}}
+
+
+
+
 [data-motion=gravity] .fx-core{background:radial-gradient(circle,#09051e 32%,currentColor 55%,transparent 68%);animation:sink .58s ease-in}
 @keyframes sink{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}45%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(0)}}
 [data-motion=gravity] .spark{animation-name:spiral}
 @keyframes spiral{0%{opacity:0;transform:rotate(0) translate(var(--dx),var(--dy))}30%{opacity:1}100%{transform:rotate(210deg) translate(0,0) scale(.1);opacity:0}}
 
 .quick-deck .deck button:not(.primary){background:color-mix(in srgb,currentColor 7%,transparent);color:inherit;border:1px solid #8886}
+
+.modal .shop-tabs{grid-template-columns:1fr 1fr 1fr 1.4fr .9fr}
+.modal .effect-tabs button{padding:6px 2px;font-size:13px}
+.fx-presets small{display:block;font-size:11px}
+.fx-stage{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:inline-size}
+.shop-art:has(.fx-stage){position:relative;overflow:hidden;background:#10192b}
+.fx-demo small{z-index:4}
+.fx-stage.landing .fx-sample{width:min(65%,180px);left:50%;top:50%;transform:translate(-50%,-40%)}
+.fx-stage.landing .fx-tile{animation:land .18s ease-out both}
+.impact{position:absolute;width:12.5%;aspect-ratio:1;border:2px solid #95fff9;box-sizing:border-box;pointer-events:none;animation:impact-ring .42s ease-out both;border-radius:50%;box-shadow:0 0 9px #5edcff}
+.impact.flash{border-radius:15%;border-color:#fff8a1;box-shadow:inset 0 0 14px #ffcd31;animation:stamp .35s ease-out both}
+.impact.orbit{border-color:#e88aff transparent #80ffff transparent;animation:orbit-pop .44s ease-out both}
+.impact.orbit:before,.impact.orbit:after{content:"";position:absolute;width:17%;height:17%;background:#ffef9b;border-radius:50%;left:41%;top:-10%}
+.impact.orbit:after{top:93%;background:#85fffb}
+.impact.runes{border-radius:0;transform:translate(-50%,-50%) rotate(45deg);color:#ffef90;border-color:currentColor;animation:sigil .44s ease-out both}
+.impact.runes:after{content:"";position:absolute;inset:15%;border:2px solid;transform:rotate(45deg)}
+@keyframes sigil{from{scale:.85;opacity:1}to{transform:translate(-50%,-50%) rotate(135deg) scale(1.5);opacity:0}}
+@keyframes impact-ring{from{transform:translate(-50%,-50%) scale(.3)}to{transform:translate(-50%,-50%) scale(1.9);opacity:0}}
+@keyframes stamp{from{transform:translate(-50%,-50%) scale(1.6)}50%{opacity:1;transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%);opacity:0}}
+@keyframes orbit-pop{from{transform:translate(-50%,-50%) scale(1.45)}to{transform:translate(-50%,-50%) rotate(250deg) scale(.85);opacity:0}}
+body[data-motion=laser] .effects-layer .line-sweep{display:none}
+.beam{position:absolute;display:block;width:100%;height:0;pointer-events:none;z-index:2}
+.beam b{position:absolute;inset:-2px 0 auto;height:4px;background:white;border-radius:3px;box-shadow:0 0 5px 2px currentColor,0 0 14px 4px currentColor;animation:ray .52s ease-in-out both}
+.beam i{position:absolute;width:3px;height:6px;border-radius:3px;background:currentColor;animation:beam-pair .42s ease-out both}
+.beam.prismwave b{height:22px;top:-11px;background:linear-gradient(90deg,#ff5454,#ffd34c,#66ff97,#58e4ff,#d162ff,#ff5454);background-size:200%;animation:ray .6s both,prism-slide .6s linear;box-shadow:0 0 14px #ad74ff}
+.beam.voltage svg{position:absolute;left:0;top:-25px;width:100%;height:50px;filter:drop-shadow(0 0 5px currentColor);animation:bolt .58s steps(2) both}
+@keyframes bolt{0%,45%,80%{transform:scaleY(1)}20%,60%{transform:scaleY(-.65)}100%{opacity:0}}
+@keyframes prism-slide{to{background-position:200%}}
+@keyframes ray{0%{transform:scale(.02,.1)}25%{transform:scale(1,1.6)}55%{opacity:1;transform:scale(1,1)}100%{transform:scale(1,0);opacity:0}}
+@keyframes beam-pair{from{transform:translate(-50%,-50%)}to{transform:translate(-50%,calc(-50% + var(--jump)));opacity:0}}
+[data-motion=echo] .fx-core{animation:impact-ring .52s ease-out both;border-radius:50%;border:3px double;box-shadow:0 0 6px currentColor}
+.full-fx,.polar{position:absolute;inset:0;overflow:hidden;container-type:size;border-radius:inherit;pointer-events:none}
+.polar{background:linear-gradient(120deg,transparent 25%,#7336edab,#15ffdca8,#a5ff8899,transparent 75%);background-size:350%;animation:polar 1s ease-in-out both}
+@keyframes polar{from{background-position:100%}to{background-position:0%}}
+.full-fx i{position:absolute;display:block;width:2.2%;aspect-ratio:1;background:currentColor;box-shadow:0 0 7px currentColor;border-radius:50%;animation:fire-pop .78s ease-out both}
+.treasure i{width:4%;background:linear-gradient(135deg,#fffeb8,#ffbb18,#de8015);border:1px solid #ffed8b;animation:gold-fall .76s ease-in both}
+@keyframes fire-pop{0%{opacity:0;transform:scale(.2)}15%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.3);opacity:0}}
+@keyframes gold-fall{0%{transform:scaleX(.4)}50%{transform:translateY(50cqh) scaleX(1)}100%{transform:translateY(115cqh) scaleX(.25);opacity:0}}

@@ -1,12 +1,13 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {ShoppingBag,Check,ChevronRight,ArrowLeft} from 'lucide-react';
+import {EffectDemo,equipEffect,fx,slotNames} from './Effects';
 import {badges} from './badges';
 import {catalog,free,findItem,type Category,type Item} from './catalog';
 import {Gold,type useWallet} from './Wallet';
 import './shopArt';
 import './shop.css';
 
-const tabs={skin:'Блоки',theme:'Темы',frame:'Рамки',mine:'Мои вещи'};
+const tabs={skin:'Блоки',theme:'Темы',frame:'Рамки',effect:'Эффекты',mine:'Мои'};
 const defaults:Record<Category,string>={skin:'default',theme:'dark',frame:'none'};
 const storage={skin:'block-skin',theme:'block-theme-v1'};
 
@@ -18,6 +19,7 @@ export function ShopButton({open}:{open:()=>void}){
  </button>
 }
 function Sample({item,name}:{item:Item;name:string}){
+ if(item.slot)return <EffectDemo slot={item.slot} choice={item.id} shop/>;
  if(item.category==='frame')return <span className="portrait" data-frame={item.id}>{name[0]?.toUpperCase()||'?'}</span>;
  if(item.category==='theme')return <span className="scene" data-scene={item.id}><i/><i/><i/></span>;
  return <span className="shop-pieces" data-skin={item.id}>{[1,1,3,3,3,1,2,2,3,4,5,5,2,4,4].map((c,i)=><i key={i} className={'c'+c}/>)}</span>
@@ -29,7 +31,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
  const [busy,setBusy]=useState(false),[message,report]=useState('');
  const current=useRef({theme:document.body.dataset.theme??defaults.theme,skin:document.body.dataset.skin??defaults.skin});
  const owns=(i:Item)=>(!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
- const active=(i:Item)=>i.id===(i.category==='frame'?wallet.frame:current.current[i.category]);
+ const active=(i:Item)=>i.category==='effect'?!!i.slot&&fx[i.slot]===i.id:i.id===(i.category==='frame'?wallet.frame:current.current[i.category]);
  const items=tab==='mine'?[...catalog.filter(owns),...free]:catalog.filter(i=>i.category===tab);
  const owned=preview&&owns(preview);
  const short=preview&&!owned&&wallet.balance!==null?preview.price-wallet.balance:0;
@@ -38,7 +40,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
  const mounted=useRef(false);
  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  useLayoutEffect(()=>{
-  if(!preview||preview.category==='frame')return;
+  if(!preview||preview.category==='effect'||preview.category==='frame')return;
   const category=preview.category;
   document.body.dataset[category]=preview.id;
   return()=>{document.body.dataset[category]=current.current[category]};
@@ -52,7 +54,8 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
     if(!result.paid){report('Проверь баланс и наличие предмета в коллекции.');return}
    }
    if(!mounted.current)return;
-   if(item.category!=='frame'){
+   if(item.category==='effect'&&item.slot)equipEffect(item.slot,item.id);
+   else if(item.category!=='frame'&&item.category!=='effect'){
     current.current[item.category]=item.id;
     document.body.dataset[item.category]=item.id;
     try{localStorage.setItem(storage[item.category],item.id)}catch{}
@@ -70,7 +73,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
   {preview?<div className="fitting">
    <div className="shop-art"><Sample item={preview} name={name}/></div>
    <h3>{preview.name}</h3>
-   <p>{preview.category==='frame'?'Рамку увидят другие игроки в твоём профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на твоём поле.'}</p>
+   <p>{preview.slot?slotNames[preview.slot]+' · Только визуальный эффект':preview.category==='frame'?'Рамку увидят другие игроки в твоём профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на твоём поле.'}</p>
    {preview.badge!==undefined&&<p>Награда за «{badges[preview.badge][0]}» · {badges[preview.badge][1]}</p>}
    {!owned&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
    <button className="primary" disabled={busy||(!owned&&preview.badge!==undefined)||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>

@@ -94,7 +94,7 @@ test('shop prices are authoritative, purchases permanent and scoped to their own
  assert.equal((await buy('laurel')).status,409);
  const restored=createWallet(db);
  const data=(await restored.api(a,{action:'balance'})).body;
- assert.deepEqual(data.owned,['jelly','lagoon','royal','nova','circuit','summit','tide']);
+ assert.deepEqual(data.owned,['jelly','lagoon','royal','nova','circuit','summit','tide','runes','voltage','treasure']);
  assert.equal(data.frame,'royal');
  const key=rooms('POST',a,{action:'profile',details:true}).body.publicId;
  assert.equal(await restored.frame(key),'royal');
@@ -194,11 +194,25 @@ test('exclusive items follow existing achievements and cannot be purchased',asyn
  const read=async()=> (await wallet.api(a,{action:'balance'})).body;
  const before=await read();
  assert.deepEqual(before.owned,['nova','summit']);
- for(const item of ['nova','circuit','summit','tide']){
+ for(const item of ['nova','circuit','summit','tide','runes','voltage','treasure']){
   assert.equal((await wallet.api(a,{action:'buy',item})).status,400);
  }
  assert.equal((await wallet.api(a,{action:'frame',item:'tide'})).status,409);
  assert.equal((await wallet.api(a,{action:'frame',item:'summit'})).status,200);
  assert.equal((await read()).frame,'summit');
  assert.equal((await read()).balance,before.balance);
+});
+
+test('effect purchases are permanent, and badges grant the matching effects',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const rooms=createRoomService(db),wallet=createWallet(db);
+ rooms('POST',a,{action:'sync-progress',badges:42,endlessBest:1000});
+ const before=(await wallet.api(a,{action:'balance'})).body;
+ assert.deepEqual(before.owned,['runes','voltage','treasure']);
+ for(let i=0;i<2;i++){
+  const result=await wallet.api(a,{action:'buy',item:'orbit',price:0});
+  assert.equal(result.body.balance,before.balance-35);
+  assert.ok(result.body.owned.includes('orbit'));
+ }
+ assert.equal((await wallet.api(a,{action:'buy',item:'fireworks'})).status,409);
 });

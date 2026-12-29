@@ -1,10 +1,13 @@
 export type Category='skin'|'theme'|'frame';
-export type Item={id:string;category:Category;name:string;price:number;badge?:number};
+export type Item={id:string;category:Category|'effect';slot?:'landing'|'motion'|'full';name:string;price:number;badge?:number};
 export const rewards:Item[]=[
  {id:'nova',category:'skin',name:'Сверхновая',price:0,badge:0},
  {id:'circuit',category:'skin',name:'Микросхема',price:0,badge:9},
  {id:'summit',category:'frame',name:'Вершина',price:0,badge:4},
  {id:'tide',category:'frame',name:'Прилив',price:0,badge:7},
+ {id:'runes',category:'effect',slot:'landing',name:'Руны',price:0,badge:3},
+ {id:'voltage',category:'effect',slot:'motion',name:'Разряд',price:0,badge:1},
+ {id:'treasure',category:'effect',slot:'full',name:'Золотой дождь',price:0,badge:5},
 ];
 export const catalog:Item[]=[
  {id:'jelly',category:'skin',name:'Мармелад',price:40},
@@ -17,6 +20,9 @@ export const catalog:Item[]=[
  {id:'ice',category:'frame',name:'Ледник',price:45},
  {id:'solar',category:'frame',name:'Затмение',price:70},
  {id:'royal',category:'frame',name:'Корона',price:100},
+ {id:'orbit',category:'effect',slot:'landing',name:'Орбита',price:35},
+ {id:'prismwave',category:'effect',slot:'motion',name:'Спектр',price:55},
+ {id:'fireworks',category:'effect',slot:'full',name:'Фейерверк',price:75},
  ...rewards,
 ];
 export const findItem=(id:unknown)=>catalog.find(item=>item.id===id);

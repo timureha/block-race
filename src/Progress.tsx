@@ -9,7 +9,7 @@ import {badges} from './badges';
 export {badges};
 function rewardName(index:number){
  const item=rewards.find(r=>r.badge===index);
- return item?(item.category==='frame'?'Рамка':'Скин')+' «'+item.name+'»':'';
+ return item?(item.category==='effect'?'Эффект':item.category==='frame'?'Рамка':'Скин')+' «'+item.name+'»':'';
 }
 
 

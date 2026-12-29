@@ -4,7 +4,7 @@ import type {Tracker} from './quests';
 import type {PassState} from './pass';
 import {coins} from './prices';
 
-type Request={action:'claim-quests';weekly:boolean;day:string;index:number|'all'}|({action:'quests'}&Tracker)|{action:'buy'|'frame';item:string}|{action:'balance'|'claim-pass'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
+type Request={action:'hint';run:string;index:number}|{action:'claim-quests';weekly:boolean;day:string;index:number|'all'}|({action:'quests'}&Tracker)|{action:'buy'|'frame';item:string}|{action:'balance'|'claim-pass'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
 export function useWallet(id:string,profile:boolean,finished:boolean,day?:string,botWin?:string){
  const [paid,setPaid]=useState<{day:string;daily:number[];weekly:number[]}|null>(null);
  const [pass,setPass]=useState<PassState|null>(null);

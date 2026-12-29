@@ -468,3 +468,17 @@ test('free pass counts activity, ignores purchases and bonuses and pays each tie
  assert.equal((await w.api(b,claim)).body.balance,gift.body.balance);
  assert.ok(!gift.body.owned.includes('pulsar'));
 });
+
+test('hint purchases cost 20, retry safely, respect balance and cap at two per run',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ const w=createWallet(db);
+ const pay=(index,run='solo-34')=>w.api(a,{action:'hint',index,run,price:0});
+ assert.equal((await pay(0)).status,409);
+ db.prepare("INSERT INTO coin_events(owner,event,amount) VALUES(?,'test',80)").run(a);
+ assert.equal((await pay(0)).body.balance,60);assert.equal((await pay(0)).body.balance,60);
+ assert.equal((await pay(4)).body.balance,40);
+ assert.equal((await pay(5)).status,409);
+ assert.equal((await pay(0,'review-2')).body.balance,20);
+ assert.equal((await pay(1,'review-2')).body.balance,0);
+ assert.equal((await pay(-1)).status,400);
+});

@@ -248,6 +248,7 @@ test('online, history and leaderboard link to the same public profile without ex
   assert.equal(result.body.name,'Саша');assert.equal(result.body.rating,975);
   assert.equal(result.body.endlessBest,2345);assert.equal(result.body.badges,7);
   assert.equal(result.body.versus.wins,1);
+  assert.equal(result.body.headToHead[0].mode,'ranked');assert.equal(result.body.headToHead[0].wins,1);
   assert.equal(post(c,'public-profile',{publicId}).body.versus.matches,0);
   assert.ok(!JSON.stringify(result.body).includes(b));
   assert.equal(result.body.history,undefined);

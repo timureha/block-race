@@ -63,8 +63,10 @@ end
 local spend=ARGV[1]
 local ok=1
 if spend~='' and redis.call('HEXISTS',k,spend)==0 then
- if balance<price then ok=0
+ local hints=string.match(spend,'^hint:([%w%-]+):%d+$')
+ if balance<price or (hints and tonumber(redis.call('HGET',k,'hints:'..hints) or '0')>=2) then ok=0
  else
+  if hints then redis.call('HINCRBY',k,'hints:'..hints,1) end
   balance=balance-price
   redis.call('HSET',k,spend,-price)
   if string.sub(spend,1,5)=='shop:' then
@@ -157,6 +159,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
   }
   let balance=Number(total.get(id)?.balance);
   if(spend&&!exists.get(id,spend)){
+   if(spend.startsWith('hint:')&&Number(db.prepare('SELECT COUNT(*) AS n FROM coin_events WHERE owner=? AND event GLOB ?').get(id,spend.slice(0,spend.lastIndexOf(':')+1)+'*')?.n)>=2)return {balance,ok:false};
    if(balance<price)return {balance,ok:false};
    insert.run(id,spend,-price);balance-=price;
   }
@@ -198,7 +201,9 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
   }
   let spend='',price:number=coins.revive,equip='';
   const item=findItem(input.item);
-  if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;
+  if(action==='hint'&&typeof run==='string'&&/^(solo|review)-[0-9]{1,10}$/.test(run)&&typeof input.index==='number'&&Number.isSafeInteger(input.index)&&input.index>=0){
+   spend='hint:'+run+':'+input.index;price=20;
+  }else if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;
   else if(action==='buy'&&item&&!item.pass&&item.badge===undefined){
    spend='shop:'+item.id;price=item.price;
    if(item.category==='frame')equip=item.id;

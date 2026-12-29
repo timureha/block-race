@@ -33,4 +33,4 @@ export async function friendship(id:string,publicId:string,add:boolean){
  }catch(e){window.dispatchEvent(new CustomEvent('friend-error',{detail:(e as Error).message}))}
  finally{pending=false}
 }
-export const activities:Record<string,string>={solo:'Тренировка',daily:'Испытание дня',create:'Дуэль',bot:'С ботом',attack:'Модификации',ranked:'На рейтинг',team:'Командный бой',coop:'Товарищество',race:'Гонка'};
+export const activities:Record<string,string>={solo:'Тренировка',daily:'Испытание дня',create:'Дуэль',bot:'С ботом',attack:'Модификации',ranked:'На рейтинг',team:'Командный бой',coop:'Товарищество',race:'Гонка',royale:'Королевская битва'};

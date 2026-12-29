@@ -349,3 +349,42 @@ test('last protection preserves the streak through a server refresh, a rejected 
   assert.equal(read().protection,0);
  }finally{db.close()}
 });
+
+test('royale eliminates one every 30 seconds, fixes places and resets on rematch',t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ let now=10000;
+ const api=createRoomService(db,()=>now),ids=[a,b,c];
+ const {code}=api('POST',a,{action:'create',race:true,royale:true,mode:'time',duration:30}).body;
+ const post=(id,action,options={})=>api('POST',id,{action,code,...options});
+ const read=()=>api('GET',a,{code}).body;
+ post(b,'join');post(c,'join');readyAll(api,ids,code);
+ now=read().start;
+ assert.equal(read().royale,true);
+ assert.equal(post(c,'move',{slot:0,x:0,y:0,round:1,score:0}).status,200);
+ now+=29999;assert.ok(read().players.every(p=>!p.out));
+ now++;assert.equal(read().players[1].out,3);assert.equal(read().finished,false);
+ assert.equal(post(b,'move',{slot:0,x:0,y:0}).status,409);
+ now+=30000;
+ assert.equal(read().finished,true);assert.deepEqual(read().players.map(p=>p.place),[2,3,1]);
+ assert.equal(post(c,'history').body.history[0].mode,'royale');
+ for(const id of ids)assert.equal(post(id,'rematch',{round:1,ready:true}).status,200);
+ assert.equal(read().round,2);assert.ok(read().players.every(p=>!p.out&&!p.game.over));
+ now=read().start;
+ post(c,'resign',{round:2});post(b,'resign',{round:2});assert.equal(read().winner,'you');
+});
+test('only mutual friends outside the match may watch a public board, permission checked every poll',t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ let now=10000;const api=createRoomService(db,()=>now);
+ const post=(id,action,options={})=>api('POST',id,{action,...options});
+ for(const id of [a,b,c])post(id,'profile',{name:'User',details:true});
+ const key=id=>db.prepare('SELECT publicId FROM public_profiles WHERE id=?').get(id).publicId;
+ const watch=()=>post(c,'watch',{publicId:key(a)});
+ const {code}=post(a,'create').body;post(b,'join',{code});now+=6000;
+ post(c,'friend',{publicId:key(a),add:true});
+ assert.equal(watch().status,403);
+ post(a,'friend',{publicId:key(c),add:true});
+ const live=watch().body.live;
+ assert.equal(live.board.length,64);
+ for(const field of ['code','id','chat','players','pieces','seed','sequence','review'])assert.ok(!(field in live));
+ post(a,'friend',{publicId:key(c),add:false});assert.equal(watch().status,403);
+});

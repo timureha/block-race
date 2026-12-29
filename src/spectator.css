@@ -1,0 +1,11 @@
+.spectator{text-align:center;margin:10px 0}
+.spectator .review-board{margin:8px auto}
+.spectator small{color:var(--soft)}
+.duel-details details{text-align:left;padding:9px;background:var(--surface);border-radius:10px;margin-top:6px;color:var(--ink);font-size:13px}
+.duel-details summary{cursor:pointer;font-weight:700}
+.duel-details table{width:100%;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+.duel-details :is(th,td){padding:4px 0;text-align:right}
+.duel-details :is(th,td):first-child{text-align:left}
+.duel-details td:nth-child(2){color:var(--lime)}
+.opponent-strip .coach-button{flex:none;white-space:nowrap;font-size:11px}
+.opponent-strip:has(.coach-button)>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

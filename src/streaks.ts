@@ -9,7 +9,7 @@ export function rankedPenalty(rating:number){
 }
 
 export function rankedCoins(previousWins:number){
- return Math.min(30,coins.win+3*Math.max(0,previousWins));
+ return Math.min(50,coins.win+5*Math.max(0,previousWins));
 }
 
 // Preserve existing badge indices in saved profiles.

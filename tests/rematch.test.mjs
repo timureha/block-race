@@ -157,10 +157,10 @@ test('ranked streak compounds once per match, persists across restart and resets
    assert.deepEqual(result.ratingDeltas,[[25,26,28][round-1],-25]);
    s.read();s.restart();
    assert.equal(profile().rankedWins,round);
-   assert.equal(result.winCoins,15+3*(round-1));
+   assert.equal(result.winCoins,25+5*(round-1));
    assert.equal(s.read().winCoins,result.winCoins);
    const awards=s.db.prepare("SELECT amount FROM coin_events WHERE owner=? AND event LIKE 'win:%' ORDER BY rowid").all(ids[0]);
-   assert.deepEqual(awards.map(r=>r.amount),[15,18,21].slice(0,round));
+   assert.deepEqual(awards.map(r=>r.amount),[25,30,35].slice(0,round));
    again(round);
   }
   assert.equal(profile().rating,1079);
@@ -204,7 +204,7 @@ test('ranked penalties use the pre-match rating and cap at 35',()=>{
  }
 });
 test('coin streak caps, ignores casual wins, and starts again after a ranked loss',()=>{
- assert.deepEqual([0,1,2,3,4,5,6,99].map(rankedCoins),[15,18,21,24,27,30,30,30]);
+ assert.deepEqual([0,1,2,3,4,5,6,99].map(rankedCoins),[25,30,35,40,45,50,50,50]);
  const s=setup({ranked:true});
  try{
   for(const [i,winner] of [0,0,1,0].entries()){
@@ -213,7 +213,7 @@ test('coin streak caps, ignores casual wins, and starts again after a ranked los
     s.advance(5000);
     assert.equal(s.read().winCoins,undefined);
    }
-   assert.equal(s.finish(winner).body.winCoins,[15,18,15,15][i]);
+   assert.equal(s.finish(winner).body.winCoins,[25,30,25,25][i]);
   }
  }finally{s.db.close()}
  const casual=setup();
@@ -226,6 +226,6 @@ test('coin streak caps, ignores casual wins, and starts again after a ranked los
    casual.finish();
   }
   assert.equal(casual.post(0,{action:'profile',details:true}).body.rankedWins,0);
-  assert.deepEqual(casual.db.prepare("SELECT amount FROM coin_events WHERE owner=?").all(ids[0]).map(r=>r.amount),[15,15,15]);
+  assert.deepEqual(casual.db.prepare("SELECT amount FROM coin_events WHERE owner=?").all(ids[0]).map(r=>r.amount),[25,25,25]);
  }finally{casual.db.close()}
 });

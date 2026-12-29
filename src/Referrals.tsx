@@ -63,7 +63,7 @@ export function Referrals({id,back}:{id:string;back:()=>void}){
     <button className="ref-code" onClick={()=>copy(info.code)} aria-label="Скопировать код"><code>{info.code}</code><Copy size={16}/></button>
     <button className="primary" onClick={()=>copy(link)}>Скопировать ссылку</button>
     {typeof navigator.share==='function'&&<button className="secondary" onClick={()=>navigator.share({title:'Block Race',text:'Введи мой код '+info.code+' в Block Race — получим по '+coins.referral+' монет!',url:link}).catch(e=>{if(e.name!=='AbortError')void copy(link)})}><Share2 size={16}/> Поделиться</button>}
-    <small>Приглашено друзей · {info.count}　+{info.count*coins.referral} монет</small>
+    <small>Приглашено друзей · {info.count}　+{coins.referral} монет за нового друга</small>
    </section>
    {info.used?<p role="status">{paid?'Готово! Вы оба получили по '+coins.referral+' монет.':'Вы уже активировали код друга.'}</p>:
    <form onSubmit={e=>{e.preventDefault();void activate()}}>

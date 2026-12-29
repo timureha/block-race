@@ -1,7 +1,7 @@
 import type {Item} from './catalog.ts';
 
 export const maxLevel=500;
-export const levelCoins=5;
+export const levelCoins=10;
 export function progress(xp:number){
  let level=1,remaining=xp,cost=100;
  while(remaining>=cost&&level<maxLevel){remaining-=cost;cost+=25;level++}

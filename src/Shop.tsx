@@ -36,8 +36,9 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
  const items=tab==='mine'?[...catalog.filter(owns),...free]:catalog.filter(i=>i.category===tab);
  const owned=preview&&owns(preview);
  const short=preview&&!owned&&wallet.balance!==null?preview.price-wallet.balance:0;
+ const fromList=useRef(false),scroll=useRef(0);
  const root=useRef<HTMLDivElement>(null);
- useLayoutEffect(()=>{const modal=root.current?.closest('.modal');if(modal)modal.scrollTop=0},[preview,tab]);
+ useLayoutEffect(()=>{const modal=root.current?.closest('.modal');if(modal)modal.scrollTop=preview?0:scroll.current},[preview,tab]);
  const mounted=useRef(false);
  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  useLayoutEffect(()=>{
@@ -66,9 +67,9 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
   finally{setBusy(false)}
  }
  return <div className="shop" ref={root}>
-  <button className="text-button shop-back" onClick={back} disabled={busy}><ArrowLeft size={15}/> Профиль</button>
+  <button className="text-button shop-back" onClick={back} disabled={busy}><ArrowLeft size={15}/> Назад</button>
   <div className="shop-heading"><h2><ShoppingBag size={21}/> Магазин</h2><Gold value={wallet.balance}/></div>
-  <div className="shop-tabs">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{setTab(t);select(null);report('')}}>{tabs[t]}</button>)}</div>
+  <div className="shop-tabs">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(t=><button key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{scroll.current=0;setTab(t);select(null);report('')}}>{tabs[t]}</button>)}</div>
   {wallet.error&&<button className="text-button" onClick={()=>wallet.refresh()}>Обновить баланс и покупки</button>}
   {message&&<p role="status">{message}</p>}
   {preview?<div className="fitting">
@@ -80,10 +81,10 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
    <button className="primary" disabled={busy||(!owned&&preview.badge!==undefined)||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>
     {busy?'Сохраняем…':owned?active(preview)?'Уже выбрано':'Применить':preview.badge!==undefined?'Только за достижение':<>Купить и применить <Gold value={preview.price}/></>}
    </button>
-   <button className="text-button" disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
+   <button className="text-button" data-nav-back={fromList.current||busy?true:undefined} disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
   </div>:<>
    <p>{tab==='mine'?'Открыто '+catalog.filter(owns).length+' из '+catalog.length+' · стандартные варианты доступны всегда':'Нажми на предмет для примерки. Покупки бессрочные.'}</p>
-   <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{select(item);report('')}}>
+   <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{fromList.current=true;scroll.current=root.current?.closest('.modal')?.scrollTop??0;select(item);report('')}}>
     <span className="shop-art"><Sample item={item} name={name}/></span>
     <b>{item.name}</b><Rarity item={item}/>
     {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:item.badge!==undefined?<small>★ За достижение</small>:<Gold value={item.price}/>}

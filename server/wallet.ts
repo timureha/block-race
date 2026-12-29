@@ -15,7 +15,8 @@ export function setupCoins(db:DatabaseSync){
   PRIMARY KEY(owner,event));
  CREATE INDEX IF NOT EXISTS coin_queue ON coin_events(synced,owner);
  DROP TRIGGER IF EXISTS win_coins;
- CREATE TRIGGER IF NOT EXISTS daily_coins AFTER INSERT ON daily_runs
+ DROP TRIGGER IF EXISTS daily_coins;
+ CREATE TRIGGER daily_coins AFTER INSERT ON daily_runs
  BEGIN INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(NEW.id,'daily:'||NEW.day,${coins.daily}); END;`);
  const earn=db.prepare('INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(?,?,?)');
  return {
@@ -140,11 +141,13 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
   // A completed week starts a new cycle even if no day was missed.
   for(let offset=1;offset<=6;offset++){
    const prior=days[claimed?offset:offset-1];
-   if(prior?.event!==dayAt(offset)||prior.amount===weekPrizes[6])break;
+   if(prior?.event!==dayAt(offset)||prior.amount===35||prior.amount===weekPrizes[6])break;
    day++;
   }
   if(claim&&!claimed)insert.run(id,event,weekPrizes[day-1]);
-  return {date,day,claimed:claimed||claim};
+  const paid=days.slice(0,day-(claimed?0:1)).reverse().map(d=>Number(d.amount));
+  if(claim&&!claimed)paid.push(weekPrizes[day-1]);
+  return {date,day,claimed:claimed||claim,paid};
  }
  async function api(id:string,input:Record<string,unknown>,network=''){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};

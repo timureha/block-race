@@ -115,7 +115,7 @@ export function Effects({owned,preview}:{owned:string[];preview:(id:string)=>voi
  }
  return <section className="preferences">
  <h2>Эффекты</h2>
- <div className="effect-tabs">{(Object.keys(slotNames) as Slot[]).map(k=><button key={k} aria-pressed={slot===k} onClick={()=>tab(k)}>{slotNames[k]}</button>)}</div>
+ <div className="effect-tabs">{(Object.keys(slotNames) as Slot[]).map(k=><button key={k} data-nav-tab aria-pressed={slot===k} onClick={()=>tab(k)}>{slotNames[k]}</button>)}</div>
  <button className="fx-demo" aria-label="Повторить эффект" onClick={()=>tick(n+1)}>
  <EffectDemo key={slot+n} slot={slot} choice={fx[slot]}/>
  <small>Нажми для повтора</small></button>

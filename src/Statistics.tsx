@@ -38,7 +38,7 @@ export function Statistics({id,records}:{id:string;records:TrainingRecords}){
   .filter(e=>(!replaysOnly||e.open)&&[e.title,e.result,...e.participants.map(p=>p.name)].some(t=>normalize(t).includes(query)))
   .sort((a,b)=>b.ended-a.ended).slice(0,50):[];
  const wins=matches.filter(m=>m.result.startsWith('Победа')).length;
- return <>{players&&<><MatchReview players={players} id="you"/><button className="secondary" onClick={()=>show(null)}>← К истории</button></>}<div hidden={!!players}><h2>Статистика и история</h2>{error?<p role="status">{error}</p>:!data?<p role="status">Загружаем результаты…</p>:<>
+ return <>{players&&<><MatchReview players={players} id="you"/><button className="secondary" data-nav-back onClick={()=>show(null)}>← К истории</button></>}<div hidden={!!players}><h2>Статистика и история</h2>{error?<p role="status">{error}</p>:!data?<p role="status">Загружаем результаты…</p>:<>
   {data.points&&<RatingChart points={data.points} rating={data.rating}/>}
   <div className="stats-grid"><div><b>{data.totals.matches+botHistory.length}</b><span>матчей</span></div><div><b>{data.totals.wins+botHistory.filter(e=>e.result==='win').length}</b><span>побед</span></div><div><b>{Math.max(data.totals.bestScore,...botHistory.map(e=>e.score)).toLocaleString('ru')}</b><span>лучший счёт</span></div><div><b>{(data.totals.totalScore+botHistory.reduce((sum,e)=>sum+e.score,0)).toLocaleString('ru')}</b><span>всего очков</span></div></div>
   <p>Онлайн: {data.totals.matches} · С ботом: {botHistory.length} · Поражения: {data.totals.losses+botHistory.filter(e=>e.result==='loss').length} · Ничьи: {data.totals.draws+botHistory.filter(e=>e.result==='draw').length}</p>

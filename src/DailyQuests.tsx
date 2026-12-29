@@ -106,7 +106,7 @@ export function DailyQuests({tasks,shop}:{tasks:Tasks;shop:()=>void}){
  const time=[Math.floor(remaining/3600)%24,Math.floor(remaining/60)%60,remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
  return <section className="quests">
   <h2>Задания</h2>
-  <div className="quest-tabs">{[false,true].map(w=><button key={String(w)} aria-pressed={weekly===w} onClick={()=>setWeekly(w)}>{w?'Неделя':'День'} · {completed(tasks.synced,w)}/3</button>)}</div>
+  <div className="quest-tabs">{[false,true].map(w=><button key={String(w)} data-nav-tab aria-pressed={weekly===w} onClick={()=>setWeekly(w)}>{w?'Неделя':'День'} · {completed(tasks.synced,w)}/3</button>)}</div>
   <p>До обновления · {days>0&&days+' д. '}{time}</p>
   {goals.map((g,i)=><div key={i} className="quest-row">
    <strong>{g.label}</strong><Gold value={g.reward}/>

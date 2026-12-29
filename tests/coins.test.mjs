@@ -18,32 +18,32 @@ test('one credit per winning match, badge and daily entry, even on retries',asyn
  const code=post(a,{action:'create',ranked:true}).body.code;
  post(b,{action:'join',code});now+=6000;
  post(b,{action:'resign',code});post(b,{action:'resign',code});
- assert.equal(await balance(a,w),9);assert.equal(await balance(b,w),0);
+ assert.equal(await balance(a,w),15);assert.equal(await balance(b,w),0);
  for(let i=0;i<2;i++){
   post(a,{action:'sync-progress',badges:3,endlessBest:10});
   post(a,{action:'daily-start'});
  }
- assert.equal(await balance(a,w),64);
+ assert.equal(await balance(a,w),105);
  createRoomService(db,()=>now);
- assert.equal(await balance(a,w),64);
+ assert.equal(await balance(a,w),105);
 });
 test('second chance cannot be purchased in competitive modes, overdrawn or charged twice',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  const rooms=createRoomService(db),w=createWallet(db);
  assert.equal((await w.api(a,buy)).status,409);
- rooms('POST',a,{action:'sync-progress',badges:3,endlessBest:0});
+ rooms('POST',a,{action:'sync-progress',badges:1,endlessBest:0});
  for(const mode of ['time','score','ranked','coop','daily','bot','race','team','duel']){
   assert.equal((await w.api(a,{...buy,mode})).status,400);
  }
- assert.equal(await balance(a,w),45);
+ assert.equal(await balance(a,w),30);
  const both=await Promise.all([w.api(a,buy),w.api(a,buy)]);
- assert.ok(both.every(x=>x.body.balance===15&&x.body.ok));
+ assert.ok(both.every(x=>x.body.balance===0&&x.body.ok));
  assert.equal((await w.api(a,{...buy,run:'42-1700000000000'})).status,409);
- assert.equal(await balance(a,w),15);
+ assert.equal(await balance(a,w),0);
  assert.equal((await w.api(b,buy)).status,409);
  assert.equal((await w.api(a,{action:'win',amount:999})).status,400);
  for(let i=0;i<2;i++)await w.api(a,{action:'bot-win',level:'medium',amount:999});
- assert.equal(await balance(a,w),20);
+ assert.equal(await balance(a,w),10);
 });
 test('revival clears only the middle, preserves score and survives a save and next placement',()=>{
  const game={...fresh(42,true),score:1234,streak:3,over:true,board:Array(64).fill(1)};
@@ -90,10 +90,10 @@ test('shop prices are authoritative, purchases permanent and scoped to their own
  const buy=item=>w.api(a,{action:'buy',item,price:0,amount:999});
  assert.equal((await buy('cheat')).status,400);
  assert.equal((await w.api(a,{action:'frame',item:'royal'})).status,409);
- assert.equal((await buy('jelly')).body.balance,175);
- assert.equal((await buy('jelly')).body.balance,175);
- assert.equal((await buy('lagoon')).body.balance,125);
- assert.equal((await buy('royal')).body.balance,25);
+ assert.equal((await buy('jelly')).body.balance,190);
+ assert.equal((await buy('jelly')).body.balance,190);
+ assert.equal((await buy('lagoon')).body.balance,140);
+ assert.equal((await buy('royal')).body.balance,40);
  assert.equal((await buy('ice')).status,409);
  const restored=createWallet(db);
  const data=(await restored.api(a,{action:'balance'})).body;
@@ -102,7 +102,7 @@ test('shop prices are authoritative, purchases permanent and scoped to their own
  const key=rooms('POST',a,{action:'profile',details:true}).body.publicId;
  assert.equal(await restored.frame(key),'royal');
  assert.equal((await restored.api(a,{action:'frame',item:'none'})).body.frame,'none');
- assert.equal((await restored.api(a,{action:'frame',item:'royal'})).body.balance,25);
+ assert.equal((await restored.api(a,{action:'frame',item:'royal'})).body.balance,40);
  assert.equal((await restored.api(a,{action:'frame',item:'jelly'})).status,400);
  assert.deepEqual((await restored.api(b,{action:'balance'})).body.owned,[]);
  assert.equal((await restored.api(b,{action:'frame',item:'royal'})).status,409);
@@ -129,9 +129,9 @@ test('tasks rotate at UTC midnight and count actual player placements, not other
   for(let i=0;i<20;i++)p=advance(p,{cells:4,lines:0,points:4});
   assert.equal(p.counts[0],goals[0].goal);
   assert.equal(p.counts[1],0);
-  assert.deepEqual(earned(p),[5,0,0,0]);
+  assert.deepEqual(earned(p),[10,0,0,0]);
   for(let i=0;i<6;i++)p=advance(p,{cells:4,lines:2,points:200});
-  assert.deepEqual(earned(p),[5,10,15,5]);
+  assert.deepEqual(earned(p),[10,15,20,10]);
   assert.deepEqual(combine('2026-03-08',p).counts,[0,0,0]);
  }
 });
@@ -140,10 +140,10 @@ test('daily coins, including the bonus, are paid once and stale saves cannot rol
  createRoomService(db);
  const w=createWallet(db),day=utcDay(),goals=dailyGoals(day).map(g=>g.goal);
  const save=counts=>w.api(a,{action:'quests',day,counts,amount:9000});
- assert.equal((await save([goals[0],0,0])).body.balance,5);
- assert.equal((await save([0,goals[1],0])).body.balance,15);
- assert.equal((await save(goals)).body.balance,35);
- assert.equal((await save(goals)).body.balance,35);
+ assert.equal((await save([goals[0],0,0])).body.balance,10);
+ assert.equal((await save([0,goals[1],0])).body.balance,25);
+ assert.equal((await save(goals)).body.balance,55);
+ assert.equal((await save(goals)).body.balance,55);
  const state=await createWallet(db).api(a,{action:'balance'});
  assert.deepEqual(state.body.tasks,tracker(day,{day,counts:goals}));
  assert.equal(await balance(b,w),0);
@@ -172,7 +172,7 @@ test('daily and weekly progress advance together, reset only at the respective U
  assert.deepEqual(tracker('2027-01-04',friday).week.counts,[0,0,0]);
  let week=friday.week;
  for(let i=0;i<200;i++)week=advance(week,move,true);
- assert.deepEqual(earned(week,true),[25,40,60,25]);
+ assert.deepEqual(earned(week,true),[40,60,90,40]);
 });
 test('weekly rewards persist across sync retries and old clients and reject invalid periods',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
@@ -181,11 +181,11 @@ test('weekly rewards persist across sync retries and old clients and reject inva
  const post=week=>w.api(a,{action:'quests',day,counts,week});
  assert.equal((await post({day:'1900-01-01',counts:goals})).status,400);
  assert.equal((await post({day:monday,counts:[goals[0]+1,0,0]})).status,400);
- assert.equal((await post({day:monday,counts:[goals[0],0,0]})).body.balance,60);
- assert.equal((await post({day:monday,counts:goals})).body.balance,185);
- assert.equal((await post({day:monday,counts:goals})).body.balance,185);
+ assert.equal((await post({day:monday,counts:[goals[0],0,0]})).body.balance,95);
+ assert.equal((await post({day:monday,counts:goals})).body.balance,285);
+ assert.equal((await post({day:monday,counts:goals})).body.balance,285);
  assert.deepEqual((await post(undefined)).body.tasks.week.counts,goals);
- assert.equal(await balance(a,createWallet(db)),185);
+ assert.equal(await balance(a,createWallet(db)),285);
  assert.equal(await balance(b,w),0);
 });
 
@@ -228,11 +228,11 @@ test('level milestones pay retroactively once, cannot be bought and persist afte
  assert.equal((await call('buy','level-5')).status,400);
  assert.equal((await call('frame','level-10')).status,409);
  const state=(await call('frame','level-5')).body;
- assert.equal(state.balance,20);
+ assert.equal(state.balance,40);
  assert.deepEqual(state.owned,['level-5']);
  assert.equal(state.frame,'level-5');
  const restored=createWallet(db);
- assert.equal(await balance(a,restored),20);
+ assert.equal(await balance(a,restored),40);
  assert.equal((await restored.api(b,{action:'frame',item:'level-5'})).status,409);
  assert.equal((await call('balance')).body.frame,'level-5');
 });
@@ -249,7 +249,7 @@ test('referrals pay both accounts once, survive reopening and reject self and ci
  assert.equal((await redeem(b,'bad')).status,400);
  const results=await Promise.all([redeem(b,key.toLowerCase()),redeem(b,key)]);
  assert.deepEqual(results.map(r=>r.status),[200,400]);
- assert.equal(await balance(a,w),25);assert.equal(await balance(b,w),25);
+ assert.equal(await balance(a,w),40);assert.equal(await balance(b,w),40);
  w=createWallet(db);
  assert.deepEqual(await info(a),{code:key,count:1,used:false});
  assert.equal((await redeem(b,(await info(c)).code)).status,400);
@@ -258,8 +258,8 @@ test('referrals pay both accounts once, survive reopening and reject self and ci
  assert.equal((await redeem(a,(await info(c)).code)).status,400);
  assert.equal((await redeem(d,key)).status,200);
  assert.equal((await info(a)).count,2);
- assert.equal(await balance(a,w),50);assert.equal(await balance(b,w),50);
- assert.equal(await balance(c,w),25);assert.equal(await balance(d,w),25);
+ assert.equal(await balance(a,w),80);assert.equal(await balance(b,w),80);
+ assert.equal(await balance(c,w),40);assert.equal(await balance(d,w),40);
 });
 
 test('seven UTC login days pay once each, wrap, and reset after a missed day',async t=>{
@@ -271,7 +271,7 @@ test('seven UTC login days pay once each, wrap, and reset after a missed day',as
  for(let i=0;i<16;i++){
   const day=i%7+1;
   assert.deepEqual((await call('calendar')).day,day);
-  sum+=[5,5,10,10,15,20,35][day-1];
+  sum+=[10,10,15,15,20,30,50][day-1];
   for(let j=0;j<2;j++){
    const result=await call('claim-login');
    assert.equal(result.login.day,day);assert.equal(result.balance,sum);
@@ -282,7 +282,7 @@ test('seven UTC login days pay once each, wrap, and reset after a missed day',as
  }
  now+=86400000;
  assert.equal((await call('calendar')).day,1);
- assert.equal((await call('claim-login')).balance,sum+5);
+ assert.equal((await call('claim-login')).balance,sum+10);
 });
 test('server filters forged ranked badges and excessive cumulative daily record growth',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());let now=10000;const api=createRoomService(db,()=>now);
@@ -312,7 +312,7 @@ test('fast surrender farming through a second opponent preserves history without
  }
  const profile=api('POST',a,{action:'profile',details:true}).body;
  assert.equal(profile.rating,1015);assert.equal(profile.rankedWins,1);
- assert.equal(profile.xp,25);assert.equal(await balance(a,wallet),9);
+ assert.equal(profile.xp,25);assert.equal(await balance(a,wallet),15);
  assert.equal(api('POST',a,{action:'history'}).body.totals.matches,2);
 });
 test('changing accounts does not bypass daily referral allowance on one network',async t=>{
@@ -323,7 +323,7 @@ test('changing accounts does not bypass daily referral allowance on one network'
   const res=await wallet.api(b+i,{action:'redeem-referral',code},'network-test');
   assert.equal(res.status,i<3?200:400);
  }
- assert.equal(await balance(a,wallet),75);
+ assert.equal(await balance(a,wallet),120);
 });
 
 import {moveAccuracy,prizes} from '../server/accuracy.ts';
@@ -338,13 +338,13 @@ test('accuracy values equivalent moves equally and distinguishes a missed full c
 test('ranked adjustment uses historical means, strict threshold and Elo ceiling',()=>{
  const p={sum:100,moves:4,prior:65};
  const unknown={sum:80,moves:4,prior:null};
- assert.deepEqual(prizes(0,p,{...p,prior:80}),{adjustment:20,elo:30,coins:18});
+ assert.deepEqual(prizes(0,p,{...p,prior:80}),{adjustment:20,elo:30,coins:30});
  assert.equal(prizes(15,p,{...p,prior:80}).elo,50);
  assert.equal(prizes(0,p,p).adjustment,0);
  assert.equal(prizes(0,p,unknown).adjustment,0);
  assert.equal(prizes(0,unknown,p).adjustment,0);
  assert.equal(prizes(0,p,{...unknown,sum:79}).adjustment,-40);
- assert.deepEqual(prizes(0,p,{...unknown,moves:2}),{adjustment:-40,elo:15,coins:9});
+ assert.deepEqual(prizes(0,p,{...unknown,moves:2}),{adjustment:-40,elo:15,coins:15});
 });
 test('ranked analysis stays private until finish, snapshots averages, pays once and resets on rematch',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
@@ -370,7 +370,7 @@ test('ranked analysis stays private until finish, snapshots averages, pays once 
  db.prepare('UPDATE rooms SET data=? WHERE code=?').run(JSON.stringify(last),code);
  const res=post(a,'move',{slot:0,x:3,y:0,score:999}).body;
  assert.deepEqual(res.players.map(p=>p.accuracyBefore),[50,70]);
- assert.equal(res.accuracyBonus,20);assert.equal(res.winCoins,18);
+ assert.equal(res.accuracyBonus,20);assert.equal(res.winCoins,30);
  assert.deepEqual(res.ratingDeltas,[30,-25]);
  assert.deepEqual(res.players.map(p=>p.accuracyMoves),[4,3]);
  assert.ok(res.players[0].accuracy>0);
@@ -381,7 +381,7 @@ test('ranked analysis stays private until finish, snapshots averages, pays once 
  const profile=post(a,'profile',{details:true}).body;
  assert.equal(profile.accuracyMatches,3);
  assert.equal(profile.averageAccuracy,Math.round((100+acc)*10/3)/10);
- assert.equal(await balance(a,createWallet(db)),18);
+ assert.equal(await balance(a,createWallet(db)),30);
  post(a,'rematch',{round:1,ready:true});
  const next=post(b,'rematch',{round:1,ready:true}).body;
  assert.equal(next.round,2);assert.equal(next.accuracyBonus,undefined);
@@ -406,4 +406,17 @@ test('calibration: strong play on a fixed ranked tray sequence scores at least 9
   game=resolvePlacement(game,seed,move.slot,move.x,move.y,sequence).game;
  }
  assert.ok(sum/35>=90);
+});
+
+test('previous login awards stay unchanged and legacy week ends at 35',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ const seed=db.prepare('INSERT INTO coin_events(owner,event,amount) VALUES(?,?,?)');
+ seed.run(a,'login:2026-03-01',35);
+ seed.run(b,'login:2026-03-01',5);
+ const wallet=createWallet(db,undefined,()=>Date.UTC(2026,2,2));
+ const claim=async id=>(await wallet.api(id,{action:'claim-login'})).body;
+ assert.deepEqual((await claim(a)).login.paid,[10]);
+ assert.equal((await claim(a)).balance,45);
+ assert.deepEqual((await claim(b)).login.paid,[5,10]);
+ assert.equal((await claim(b)).balance,15);
 });

@@ -36,10 +36,10 @@ body[data-theme=ember],.scene[data-scene=ember]{--bg:#201617;--surface:#311d1c;-
 .portrait{display:grid;place-items:center;width:2.55em;height:2.55em;border-radius:50%;font-size:21px;font-weight:850;color:var(--lime);background:var(--panel);flex:none}
 .shop-link .portrait{font-size:15px}
 .fitting .portrait,.player-card>.portrait{font-size:30px;margin:8px auto}
-[data-frame=laurel]{--rim:repeating-conic-gradient(#4cc48c 0 6deg,#efffa3 6deg 13deg,#14674b 13deg 17deg);--jewel:'❧';--gem:#cffe94}
-[data-frame=ice]{--rim:conic-gradient(#ecffff,#56caff,#b6fdff,#287ef0,#f6ffff,#51b2ff,#dfffff);--jewel:'❄';--gem:#89eaff}
-[data-frame=solar]{--rim:repeating-conic-gradient(#ffe69e 0deg,#ff893e 14deg,#f22c52 36deg,#ffe69e 58deg);--jewel:'✦';--gem:#ffbc5f}
-[data-frame=royal]{--rim:conic-gradient(#ffe9a4,#ea942a,#ffe894,#b96a11,#fff1bc,#df8a1f,#ffe9a4);--jewel:'♛';--gem:#ffda69}
+[data-frame=laurel]{--motion:leaves 4s ease-in-out infinite;--rim:repeating-conic-gradient(#086b4b,#47e48d 10deg,#d9ff65 18deg,#7ecb32 23deg,#086b4b 30deg);--jewel:'❧';--gem:#cffe94}
+[data-frame=ice]{--motion:frost 5s ease-in-out infinite;--rim:conic-gradient(#437aff,#63eaff 13%,#a7ffff 17%,#2164df 18%,#62f2ff 42%,#7b84ff 43%,#154bc7 60%,#9afaff 84%,#437aff);--jewel:'❄';--gem:#89eaff}
+[data-frame=solar]{--motion:flare 4.8s linear infinite;--rim:repeating-conic-gradient(#b61635,#ff4721 28deg,#ffd338 53deg,#ff8814 68deg,#b61635 90deg);--jewel:'✦';--gem:#ffbc5f}
+[data-frame=royal]{--motion:gild 4.5s ease-in-out infinite;--rim:linear-gradient(112deg,#9b470a,#ffb220 14%,#fff19b 24%,#d0760a 34%,#ffce4b 48%,#a34c09 61%,#ffe47c 76%,#e68417 88%,#ffdc53);--jewel:'♛';--gem:#ffda69}
 body :is(.avatar,.portrait)[data-frame]:not([data-frame=none]){position:relative;overflow:visible;border:3px solid transparent;background:linear-gradient(var(--panel),var(--surface)) padding-box,var(--rim) border-box;box-shadow:0 0 10px color-mix(in srgb,var(--gem) 38%,transparent)}
 body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
 :is(.avatar,.portrait)[data-frame]:not([data-frame=none])::after{content:var(--jewel);position:absolute;bottom:-.55em;right:-.26em;font-size:.88em;color:var(--gem);text-shadow:0 1px 3px #111,0 0 3px #111;line-height:1}
@@ -49,8 +49,8 @@ body .portrait[data-frame]:not([data-frame=none]){border-width:.21em}
 .training-record .coin-counter::before{content:"";position:absolute;inset:-6px -4px}
 @media(max-width:380px){.compact-app .training-goal .training-record{white-space:normal;text-align:right}}
 
-[data-frame=summit]{--rim:repeating-conic-gradient(#fff8bc 0deg,#ffab60 18deg,#a4326a 30deg,#ffdb88 45deg);--jewel:'▲';--gem:#ffdb88}
-[data-frame=tide]{--rim:conic-gradient(#82fff1,#2072ea,#ab7cff,#56ffdb,#1350ce,#82fff1);--jewel:'≋';--gem:#73ffea}
+[data-frame=summit]{--motion:sunrise 6s ease-in-out infinite;--rim:linear-gradient(165deg,#5422b7,#ff5088 20%,#ffa254 34%,#ffda6d 46%,#ee476a 62%,#8727bc 81%,#ff7399);--jewel:'▲';--gem:#ffdb88}
+[data-frame=tide]{--motion:waves 7s linear infinite;--rim:conic-gradient(#11ffd5,#0085e0,#602ffe,#02daff,#175bc3,#19f1bb,#11ffd5);--jewel:'≋';--gem:#73ffea}
 [data-skin=circuit]{
  --block-green:url("./microchip/green.png");
  --block-purple:url("./microchip/purple.png");

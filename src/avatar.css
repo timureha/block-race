@@ -18,11 +18,44 @@ body i.face-mini{position:relative;display:inline-grid;place-items:center;vertic
 .player-link i.face-mini{margin-right:0}
 body i.face-mini[data-frame]:not([data-frame=none]){border:2px solid transparent;background:linear-gradient(var(--panel),var(--surface)) padding-box,var(--rim) border-box}
 body :is(.face-mini,.avatar,.portrait)[data-frame]:not([data-frame=none])::before{
- content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;padding:3px;
- background:conic-gradient(transparent 8%,var(--gem) 21%,white 25%,transparent 34%,transparent 60%,#fff9 78%,transparent 85%);
+ content:"";position:absolute;inset:calc(-1 * var(--edge,3px));padding:var(--edge,3px);
+ border-radius:50%;pointer-events:none;background:var(--rim);
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
- -webkit-mask-composite:xor;mask-composite:exclude;animation:rim-flow 4s linear infinite
+ -webkit-mask-composite:xor;mask-composite:exclude;
+ animation:var(--motion);
 }
-body i.face-mini[data-frame]:not([data-frame=none])::before{inset:-2px;padding:2px}
-@keyframes rim-flow{to{transform:rotate(360deg)}}
+body i.face-mini{--edge:2px}
+body .portrait{--edge:.21em}
+@keyframes leaves{
+ 0%,100%{transform:rotate(-8deg);filter:hue-rotate(-22deg)}
+ 50%{transform:rotate(15deg);filter:hue-rotate(35deg) saturate(1.35)}
+}
+@keyframes frost{
+ 0%,100%{transform:rotate(0);filter:hue-rotate(0)}
+ 35%{transform:rotate(-55deg);filter:hue-rotate(32deg)}
+ 60%{transform:rotate(-125deg);filter:hue-rotate(-20deg) brightness(1.2)}
+ 80%{transform:rotate(-75deg);filter:hue-rotate(15deg)}
+}
+@keyframes flare{
+ 0%{transform:rotate(0);filter:hue-rotate(0)}
+ 25%{transform:rotate(90deg);filter:hue-rotate(-26deg) saturate(1.5)}
+ 50%{transform:rotate(180deg);filter:hue-rotate(12deg) brightness(1.2)}
+ 75%{transform:rotate(270deg);filter:hue-rotate(-17deg)}
+ 100%{transform:rotate(360deg);filter:hue-rotate(0)}
+}
+@keyframes gild{
+ 0%,100%{background-position:0% 50%;filter:hue-rotate(-12deg)}
+ 50%{background-position:100% 50%;filter:hue-rotate(9deg) saturate(1.35)}
+}
+@keyframes sunrise{
+ 0%,100%{background-position:50% 0%;filter:hue-rotate(-20deg)}
+ 55%{background-position:50% 100%;filter:hue-rotate(18deg)}
+}
+@keyframes waves{
+ 0%{transform:rotate(0);filter:hue-rotate(-18deg)}
+ 50%{transform:rotate(-180deg);filter:hue-rotate(48deg)}
+ 100%{transform:rotate(-360deg);filter:hue-rotate(-18deg)}
+}
+body :is(.face-mini,.avatar,.portrait)[data-frame=royal]::before{background-size:320% 100%}
+body :is(.face-mini,.avatar,.portrait)[data-frame=summit]::before{background-size:100% 280%}
 @media(prefers-reduced-motion:reduce){body :is(.face-mini,.avatar,.portrait)[data-frame]:not([data-frame=none])::before{animation:none}}

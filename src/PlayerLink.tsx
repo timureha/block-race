@@ -1,3 +1,4 @@
+import {Level} from './Level';
 import {useSocial,friendship,activities} from './friends';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -7,7 +8,7 @@ import {Rank} from './Rank';
 import {badges} from './Progress';
 
 export type Participant={name:string;publicId:string};
-type Profile={frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
+type Profile={xp:number;frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
 
@@ -89,6 +90,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
   <ProfileTop player={player.publicId} frame={data?.frame??'none'} name={data?.name??player.name}/>
   {error?<><p role="alert">{error}</p><button className="secondary" onClick={()=>retry(attempt+1)}>Повторить</button></>:!data?<p role="status">Загружаем профиль…</p>:<>
    <div className="public-rank"><strong>{data.rating.toLocaleString('ru')} Эло</strong><Rank rating={data.rating}/></div>
+   {data.xp!=null&&<Level xp={data.xp}/>}
    <div className="profile-numbers">
     <div><b>★ {data.endlessBest.toLocaleString('ru')}</b>Бесконечная игра</div>
     <div><b>{data.wins+data.losses+data.draws?Math.round(100*data.wins/(data.wins+data.losses+data.draws))+'%':'—'}</b>Побед в рейтинге</div>

@@ -4,6 +4,18 @@ import {DatabaseSync} from 'node:sqlite';
 import {createRoomService} from '../server/rooms.ts';
 const ids=Array.from({length:3},(_,i)=>'history-player-123456789-'+i);
 
+test('experience uses personal best and unique badges for both profile views',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  const api=createRoomService(db),post=body=>api('POST',ids[0],body).body;
+  const profile=()=>post({action:'profile',details:true});
+  const {publicId,xp}=profile();assert.equal(xp,0);
+  for(const endlessBest of [1000,800])post({action:'sync-progress',badges:3,endlessBest});
+  assert.equal(profile().xp,150);
+  assert.equal(api('POST',ids[1],{action:'public-profile',publicId}).body.xp,150);
+ }finally{db.close()}
+});
+
 test('finished matches enter each player history once and survive restart',()=>{
  const db=new DatabaseSync(':memory:');let now=10000;
  try{

@@ -98,3 +98,13 @@
 .scout-overlay .mini-art>.effects-layer{width:125%;height:125%;transform:scale(.8)}
 .mini-art .mini-pulse{animation:mini-flash .32s ease-out}
 @keyframes mini-flash{from{box-shadow:inset 0 0 48px #fff9}}
+
+.account-level{width:100%;box-sizing:border-box;margin:10px 0;padding:10px 12px;border-radius:14px;background:linear-gradient(115deg,#738cff25,#35d7bd12);border:1px solid #819cff55}
+.account-level summary{cursor:pointer;list-style:none}
+.account-level summary::-webkit-details-marker{display:none}
+.account-level summary span{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.account-level summary small{font-size:11px;color:inherit}
+.account-level progress{display:block;width:100%;height:7px;margin:7px 0;border:none;border-radius:8px;overflow:hidden;background:#8995ad44;accent-color:#42bea7}
+.account-level progress::-webkit-progress-bar{background:transparent}
+.account-level progress::-webkit-progress-value{background:linear-gradient(90deg,#8387ff,#36dfba);border-radius:8px}
+.account-level p{font-size:13px;text-align:left;line-height:1.4}

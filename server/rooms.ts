@@ -76,6 +76,15 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
   const day=today();
   return {contacts:contacts(id),events,day,dailyPlayed:!!db.prepare('SELECT 1 FROM daily_runs WHERE day=? AND id=?').get(day,id)};
  }
+ // Derive XP from durable, unique results, including games before levels launched.
+ function experience(id:string){
+  const games=db.prepare(`SELECT SUM(10 + MIN(100,CAST(score/50 AS INTEGER)) +
+   CASE WHEN result='win' THEN 15 ELSE 0 END) AS xp
+   FROM match_history WHERE id=? AND score>0`).get(id);
+  const stats=db.prepare('SELECT endlessBest,badges FROM public_profiles WHERE id=?').get(id);
+  const unlocked=Number(stats?.badges??0).toString(2).split('1').length-1;
+  return Number(games?.xp??0)+50*unlocked+Math.floor(Number(stats?.endlessBest??0)/20);
+ }
  function publicProfile(viewer:string,key:unknown){
   if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key))throw new ApiError('Некорректный профиль');
   const row=db.prepare('SELECT id,name,rating,wins,losses,draws,endlessBest,badges FROM ratings JOIN public_profiles USING(id) WHERE publicId=?').get(key);
@@ -87,7 +96,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
    COALESCE(SUM(a.result='draw'),0) AS draws
    FROM match_history a JOIN match_history b USING(code,round)
    WHERE a.id=? AND b.id=? AND a.mode IN ('friendly','ranked','attack','mixed','gold')`).get(viewer,target);
-  return {...info,friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),rankedWins:rankedStreak(target),versus};
+  return {...info,xp:experience(target),friends:contacts(target).filter(c=>c.sent&&c.received).map(({publicId,name})=>({publicId,name})),rankedWins:rankedStreak(target),versus};
  }
  function profile(id:string,name?:string):Rating{if(db.prepare('INSERT OR IGNORE INTO ratings(id) VALUES (?)').run(id).changes)register.run(id,publicId(id));if(typeof name==='string')db.prepare('UPDATE ratings SET name=? WHERE id=? AND name<>?').run(playerName(name),id,playerName(name));return {...db.prepare('SELECT rating,wins,losses,draws FROM ratings WHERE id=?').get(id)} as Rating;}
  function leaderboard(id:string){
@@ -339,7 +348,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
     const base=profile(id,input.name);
     if(input.details!==true)return {status:200,body:base};
     const rankedWins=rankedStreak(id);
-    return {status:200,body:{...base,publicId:publicId(id),rankedWins,nextPrize:rankedPrize(rankedWins)}};
+    return {status:200,body:{...base,xp:experience(id),publicId:publicId(id),rankedWins,nextPrize:rankedPrize(rankedWins)}};
    }
    if(input.action==='recover'){
     for(const row of db.prepare('SELECT code,data FROM rooms WHERE created>=? ORDER BY created DESC').all(now()-86400000) as {code:string;data:string}[]){

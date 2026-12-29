@@ -1,3 +1,4 @@
+import {roomName} from './Viewer';
 import {OpponentArt} from './Effects';
 import {Mini} from './Avatar';
 import {useState} from 'react';
@@ -16,7 +17,7 @@ function Viewer({p,room,now,id,list,select}:{p:Member;list:Member[];select:(id:s
  const star=stillPlaying(p)?goldAt(room,now,p.game.goldClaim):null;
  const shift=(d:number)=>select(list[(list.indexOf(p)+d+list.length)%list.length].id);
  return <div className="scout-view">
-  <div className="scout-heading"><span>{side(p)} <Mini p={p}/>{p.name}{p.id===id?' · ты':''}</span><b>{fmt(p.game.score)} очк.</b></div>
+  <div className="scout-heading"><span>{side(p)} <Mini p={p}/>{roomName(p,id)}</span><b>{fmt(p.game.score)} очк.</b></div>
   <div className="scout-stage">
    <button aria-label="Предыдущее поле" disabled={list.length<2} onClick={()=>shift(-1)}><ChevronLeft/></button>
    <Board p={p} star={star?.cell}/>
@@ -53,9 +54,9 @@ export function TeamOverview(props:Props){
    <button className="secondary" onClick={()=>setWatch('')}>Все поля</button></>:<>
    <div className="scout-teams">{teams.map(({rows,active},team)=><section key={team}>
     <h3>{team===0?'Синие':room.botSize?'Боты':'Оранжевые'} {!room.finished&&<small>· {active}/{rows.length}</small>}</h3>
-    {rows.map(({p,percent,leader})=><button key={p.id} className="scout-row" aria-label={'Посмотреть поле · '+p.name} onClick={()=>setWatch(p.id)}>
+    {rows.map(({p,percent,leader})=><button key={p.id} className="scout-row" aria-label={'Посмотреть поле · '+roomName(p,id)} onClick={()=>setWatch(p.id)}>
      <Board p={p}/>
-     <span><strong>{leader&&rows.length>1&&<Crown size={13} aria-label="Лидер команды"/>}<Mini p={p}/>{p.id===id?'Ты':p.name}</strong>
+     <span><strong>{leader&&rows.length>1&&<Crown size={13} aria-label="Лидер команды"/>}<Mini p={p}/>{roomName(p,id)}</strong>
       <b>{fmt(p.game.score)}</b><small>{p.withdrawn||p.left?'Вышел':!room.finished&&p.game.over?'Вне игры':percent+'%'}</small>
      </span>
     </button>)}

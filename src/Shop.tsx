@@ -74,7 +74,7 @@ export function Shop({wallet,name,back,initial}:{initial?:string;wallet:ReturnTy
   {preview?<div className="fitting">
    <div className="shop-art"><Sample item={preview} name={name}/></div>
    <h3>{preview.name}</h3><Rarity item={preview}/>
-   <p>{preview.slot?slotNames[preview.slot]+' · Только визуальный эффект':preview.category==='frame'?'Рамку увидят другие игроки в твоём профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на твоём поле.'}</p>
+   <p>{preview.slot?slotNames[preview.slot]+' · Только визуальный эффект':preview.category==='frame'?'Рамку увидят другие игроки в вашем профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на вашем поле.'}</p>
    {preview.badge!==undefined&&<p>Награда за «{badges[preview.badge][0]}» · {badges[preview.badge][1]}</p>}
    {!owned&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
    <button className="primary" disabled={busy||(!owned&&preview.badge!==undefined)||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>

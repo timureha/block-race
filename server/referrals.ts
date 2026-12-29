@@ -28,8 +28,8 @@ export function referrals(db:DatabaseSync){
   const parent=db.prepare('SELECT owner FROM referrals WHERE code=?').get(code);
   if(!parent)return fail('Код не найден. Проверь его у друга.');
   const inviter=String(parent.owner);
-  if(inviter===id)return fail('Это твой код. Введи код друга.');
-  if(status(id).used)return fail('Ты уже активировал код друга.');
+  if(inviter===id)return fail('Это ваш код. Введите код друга.');
+  if(status(id).used)return fail('Вы уже активировали код друга.');
   const cycle=db.prepare(`WITH RECURSIVE chain(owner) AS (
     SELECT ? UNION SELECT r.inviter FROM referrals r JOIN chain c ON r.owner=c.owner WHERE r.inviter IS NOT NULL
    ) SELECT 1 FROM chain WHERE owner=?`).get(inviter,id);

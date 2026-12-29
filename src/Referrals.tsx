@@ -55,17 +55,17 @@ export function Referrals({id,back}:{id:string;back:()=>void}){
  return <div className="referrals">
   <button className="text-button" onClick={back}>← Профиль</button>
   <h2>Пригласи друга</h2>
-  <p>Когда друг активирует твой код, каждый из вас получит <b>{coins.referral} монет</b>.</p>
+  <p>Когда друг активирует ваш код, каждый из вас получит <b>{coins.referral} монет</b>.</p>
   {!info&&!message&&<p>Загружаем код…</p>}
   {info&&<>
    <section className="ref-gift">
-    <strong><Gift size={18}/> Твой код</strong>
+    <strong><Gift size={18}/> Ваш код</strong>
     <button className="ref-code" onClick={()=>copy(info.code)} aria-label="Скопировать код"><code>{info.code}</code><Copy size={16}/></button>
     <button className="primary" onClick={()=>copy(link)}>Скопировать ссылку</button>
     {typeof navigator.share==='function'&&<button className="secondary" onClick={()=>navigator.share({title:'Block Race',text:'Введи мой код '+info.code+' в Block Race — получим по '+coins.referral+' монет!',url:link}).catch(e=>{if(e.name!=='AbortError')void copy(link)})}><Share2 size={16}/> Поделиться</button>}
     <small>Приглашено друзей · {info.count}　+{info.count*coins.referral} монет</small>
    </section>
-   {info.used?<p role="status">{paid?'Готово! Вы оба получили по '+coins.referral+' монет.':'Ты уже активировал код друга.'}</p>:
+   {info.used?<p role="status">{paid?'Готово! Вы оба получили по '+coins.referral+' монет.':'Вы уже активировали код друга.'}</p>:
    <form onSubmit={e=>{e.preventDefault();void activate()}}>
     <label htmlFor="ref-input">Код друга</label>
     <input id="ref-input" value={code} onChange={e=>{change(normalize(e.target.value));report('')}} disabled={busy} placeholder="Вставь код или ссылку" autoComplete="off" spellCheck={false}/>

@@ -9,7 +9,7 @@ export function packFrames(frames:Frame[]){
   const color=f.board[f.placed[0]];
   for(const i of f.placed)placed[i]=color;
   const board=placed.join('')===f.board?null:f.board;
-  const row=[cells,color,f.rows.join(''),f.cols.join(''),f.gain,f.score-score,(f.at??0)-time,f.path??'',board,f.gold,f.goldBonus,f.actor];
+  const row=[cells,color,f.rows.join(''),f.cols.join(''),f.gain,f.score-score,(f.at??0)-time,f.path??'',board,f.gold,f.goldBonus,f.actor,f.actorKey];
   while(row.at(-1)==null)row.pop();
   previous=frameBoard(f,true).join('');score=f.score;time=f.at??0;
   return row;
@@ -17,7 +17,7 @@ export function packFrames(frames:Frame[]){
 }
 export function unpackFrames(rows:unknown[][]){
  let previous:number[]=[],score=0,time=0;
- return rows.map(([cells,color,r,c,gain,delta,dt,path,board,gold,bonus,actor])=>{
+ return rows.map(([cells,color,r,c,gain,delta,dt,path,board,gold,bonus,actor,actorKey])=>{
   const placed=Array.from(String(cells),s=>s.charCodeAt(0)-65);
   if(placed.some(i=>i<0||i>63))throw Error('Invalid placement');
   for(const i of placed)previous[i]=Number(color);
@@ -29,6 +29,7 @@ export function unpackFrames(rows:unknown[][]){
   if(typeof gold==='number')f.gold=gold;
   if(typeof bonus==='number')f.goldBonus=bonus;
   if(typeof actor==='string')f.actor=actor;
+  if(typeof actorKey==='string')f.actorKey=actorKey;
   previous=frameBoard(f,true);
   return f;
  });

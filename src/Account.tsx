@@ -143,7 +143,7 @@ export function Account({id,playing}:{id:string;playing:boolean}){
   }catch(e){switching=false;setError(e instanceof Error?e.message:'Ошибка подключения');setBusy(false)}
  }
  return <><details className="account-panel" onToggle={e=>setOpened(e.currentTarget.open)}>
-  <summary>{login?'Аккаунт · '+login:locked?'Войти заново':'Аккаунт · вход и регистрация'}</summary>
+  <summary>{login?'Вы вошли как '+login:locked?'Войти заново':'Вы играете как гость · Войти'}</summary>
   {playing?<p>Смена профиля доступна после выхода из матча.</p>:<>
    {login?<><p role="status">{status}</p>
     <div><button disabled={busy||saving} onClick={()=>void run('save')}>Сохранить сейчас</button>

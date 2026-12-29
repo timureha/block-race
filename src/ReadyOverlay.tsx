@@ -1,3 +1,4 @@
+import {roomName} from './Viewer';
 import {Mini} from './Avatar';
 import {Copy,Users} from 'lucide-react';
 
@@ -11,8 +12,8 @@ export function ReadyOverlay({botSize,botLabel,players,id,code,coop,teamBattle,r
   <Users size={30}/><h2>{botSize?'Против ботов · '+botSize+'×'+botSize:coop?'Товарищество':teamBattle?'Командный бой':race?'Гонка':'Ожидание игроков'}</h2>
   {botSize&&<small>{botLabel} · Игроки {active.length}/{botSize}</small>}
   <p>{botSize&&active.length<botSize?'Свободных мест · '+(botSize-active.length):active.length<2?'Пригласи ещё хотя бы одного игрока':!balanced?'Для старта нужно поровну игроков в командах':waiting.length?`Не готовы: ${waiting.length} из ${active.length}`:'Все готовы. Начинаем…'}</p>
-  <div className="ready-players">{active.map(p=><div key={p.id} className={p.ready?'is-ready':''}><span><Mini p={p}/>{p.name}{p.id===id?' · ты':''}{teamBattle?` · ${p.team===0?'🔵':'🟠'}`:''}</span><b>{p.ready?'Готов':'Не готов'}</b></div>)}</div>
-  {waiting.length>0&&active.length>=2&&<small>Ждём: {waiting.map((p,i)=><span key={p.id}>{i?', ':''}<Mini p={p}/>{p.name}</span>)}</small>}
+  <div className="ready-players">{active.map(p=><div key={p.id} className={p.ready?'is-ready':''}><span><Mini p={p}/>{roomName(p,id)}{teamBattle?` · ${p.team===0?'🔵':'🟠'}`:''}</span><b>{p.ready?'Готов':'Не готов'}</b></div>)}</div>
+  {waiting.length>0&&active.length>=2&&<small>Ждём: {waiting.map((p,i)=><span key={p.id}>{i?', ':''}<Mini p={p}/>{roomName(p,id)}</span>)}</small>}
   <button className="primary" disabled={busy||!me} onClick={()=>onReady(!me?.ready)}>{me?.ready?'Отменить готовность':'Я готов'}</button>
   <div className="ready-actions"><button className="text-button" onClick={onCopy}><Copy size={15}/> Код {code}</button>{isHost&&active.length<(botSize??10)&&<button className="text-button" onClick={onInvite}>Пригласить онлайн</button>}{teamBattle&&!botSize&&<button className="text-button" onClick={onTeams}>Выбрать команду</button>}</div>
  </div>;

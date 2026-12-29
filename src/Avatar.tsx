@@ -1,4 +1,5 @@
-import {useEffect,useRef,useState} from 'react';
+import {Viewer} from './Viewer';
+import {useContext,useEffect,useRef,useState} from 'react';
 import {trophies} from './levels';
 import {Camera} from 'lucide-react';
 import {android} from './android';
@@ -167,6 +168,7 @@ export function ProfileTop({id,player,name,frame,onAvatar}:{id?:string;player?:s
    try{localStorage.setItem(storage,url)}catch{}
   }catch{report('Проверь соединение и повтори попытку.')}finally{wait(false)}
  }
+ const mine=useContext(Viewer);
  const face=<span className="portrait" data-frame={frame}><Face id={id} player={player} name={name}/></span>;
  return <div className="profile-top">
  <div className="cover-art">{edit?<canvas ref={ref} width={720} height={240}
@@ -175,7 +177,7 @@ export function ProfileTop({id,player,name,frame,onAvatar}:{id?:string;player?:s
  onPointerMove={e=>{const d=drag.current;if(!d)return;const k=720/e.currentTarget.clientWidth;move([limit(d[2]+(e.clientX-d[0])*k,w-720),limit(d[3]+(e.clientY-d[1])*k,h-240)])}}/>:saved&&<img alt="" src={saved}/>}
  {id&&!edit&&<button className="cover-edit" onClick={()=>{report('');setEdit(true)}}><Camera size={15}/> Баннер</button>}</div>
  {onAvatar&&!edit?<button className="identity" aria-label="Изменить аватар" onClick={onAvatar}>{face}<Camera size={14}/></button>:face}
- <h2>{name}</h2>
+ <h2>{id||mine&&player===mine?'Вы · ':''}{name}</h2>
  {edit&&<div className="cover-tools">
  <div className="swatches">{['#21786a','#4862a8','#743db6','#b93761','#e48127','#252939'].map(c=><button key={c} aria-label={'Цвет '+c} aria-pressed={!img&&color===c} style={{background:c}} onClick={()=>{paint(c);setImg(null)}}/>)}
  <input aria-label="Свой цвет" type="color" value={color} onChange={e=>{paint(e.target.value);setImg(null)}}/></div>

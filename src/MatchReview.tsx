@@ -1,3 +1,5 @@
+import {Viewer,roomName} from './Viewer';
+import {useContext} from 'react';
 import {Mini} from './Avatar';
 import {analyzeReplay} from './replayAnalysis';
 import {decodePath} from './trace';
@@ -14,13 +16,14 @@ export function MatchReview({players,id}:{players:Player[];id:string}){
  return <div className="match-review">
   <h2><Mini p={player}/>Разбор партии</h2>
   {players.length>1&&<select aria-label="Чьё поле показать" value={index} onChange={e=>select(Number(e.target.value))}>
-   {players.map((p,i)=><option key={i} value={i}>{p.id===id?'Ты':p.name} · {p.game.score.toLocaleString('ru')} очк.</option>)}
+   {players.map((p,i)=><option key={i} value={i}>{roomName(p,id)} · {p.game.score.toLocaleString('ru')} очк.</option>)}
   </select>}
   {player?.game.review?.frames.length?<Replay key={index} review={player.game.review}/>:<p>Нет записанных ходов</p>}
  </div>
 }
 
 function Replay({review}:{review:Review}){
+ const viewer=useContext(Viewer);
  const {moves,frames,lines,bestStreak,bestGain}=review;
  const last=frames.length-1;
  const [step,setStep]=useState(0);
@@ -72,7 +75,7 @@ function Replay({review}:{review:Review}){
  },[playing,step,after,count,last,speed,moving,rest]);
  return <>
   <div className="review-stats">{[['Ходы',moves],['Линии',lines],['Макс. серия',bestStreak],['Лучший ход','+'+bestGain]].map(([label,n])=><div key={label}><b>{n}</b>{label}</div>)}</div>
-  <div className="review-caption"><span>Ход {first+step}/{moves} {frame.actor&&'· '+frame.actor}</span><b>{moving?frame.score-frame.gain:compare?'Вариант · линий '+count:<>{!!frame.goldBonus&&<span className="gold-bonus">★ +{frame.goldBonus} · </span>}+{frame.gain} → {frame.score}</>}</b></div>
+  <div className="review-caption"><span>Ход {first+step}/{moves} {frame.actor&&'· '+(frame.actorKey&&frame.actorKey===viewer?.slice(0,16)?'Вы':frame.actor)}</span><b>{moving?frame.score-frame.gain:compare?'Вариант · линий '+count:<>{!!frame.goldBonus&&<span className="gold-bonus">★ +{frame.goldBonus} · </span>}+{frame.gain} → {frame.score}</>}</b></div>
   <div className={'review-board'+(compare?' alternative':'')} role="img" aria-label={'Поле на ходу '+(moves-last+step)}>
    {frameBoard(frame,after).map((cell,i)=>moving&&frame.placed.includes(i)?0:cell).map((cell,i)=><i key={i} className={'c'+cell+(frame.gold===i&&(!after||(!frame.rows.includes(i>>3)&&!frame.cols.includes(i%8)))?' replay-star':'')+(cell&&frame.placed.includes(i)?' latest':'')}/>)}
    {moving&&<span className="replay-layer"><span ref={layer} className="replay-motion">

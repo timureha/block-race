@@ -1,3 +1,5 @@
+import {Viewer} from './Viewer';
+import {useContext} from 'react';
 import {Level} from './Level';
 import {useSocial,friendship,activities} from './friends';
 import {useEffect,useRef,useState} from 'react';
@@ -7,7 +9,7 @@ import {X,Star,Share2,Copy} from 'lucide-react';
 import {Rank} from './Rank';
 import {badges} from './Progress';
 
-export type Participant={name:string;publicId:string};
+export type Participant={self?:number|boolean;name:string;publicId:string};
 type Profile={xp:number;frame?:string;friends:Participant[];name:string;rating:number;wins:number;losses:number;draws:number;
  endlessBest:number;badges:number;rankedWins:number;
  versus:null|{matches:number;wins:number;losses:number;draws:number}};
@@ -43,9 +45,11 @@ export function ShareProfile({publicId}:{publicId?:string}){
 
 export function PlayerLink({viewer,player}:{viewer:string;player:Participant}){
  const [open,setOpen]=useState(false);
- if(!player.publicId)return <b>{player.name}</b>;
- return <><button type="button" className="player-link" aria-label={'Профиль игрока '+player.name} onClick={()=>setOpen(true)}>
-  <Face mini name={player.name} player={player.publicId}/><span>{player.name}</span>
+ const viewerId=useContext(Viewer);
+ const label=player.self||viewerId&&viewerId===player.publicId?'Вы':player.name;
+ if(!player.publicId)return <b>{label}</b>;
+ return <><button type="button" className="player-link" aria-label={label==='Вы'?'Ваш профиль':'Профиль игрока '+label} onClick={()=>setOpen(true)}>
+  <Face mini name={player.name} player={player.publicId}/><span>{label}</span>
  </button>{open&&createPortal(<PlayerCard viewer={viewer} player={player} close={()=>setOpen(false)}/>,document.body)}</>
 }
 
@@ -105,7 +109,7 @@ function PlayerCard({viewer,player,close}:{viewer:string;player:Participant;clos
    {message&&<p role="status">{message}</p>}
    {versus&&<button className="primary" disabled={!(online?.invitable??online?.available??offlineInvite)||!social.invite} onClick={()=>{close();social.invite?.(player.publicId)}}>{!online?offlineInvite?'Пригласить офлайн':'Не в сети':!(online.invitable??online.available)?'Игрок занят':!social.invite?'Приглашения недоступны':'Пригласить в матч'}</button>}
    <FriendList viewer={viewer} friends={data.friends}/>
-   {versus&&<section className="versus-score"><b>Ваши дуэли</b>{versus.matches?<p>Твои победы — {versus.wins} · Поражения — {versus.losses} · Ничьи — {versus.draws}</p>:<p>Вы ещё не играли друг против друга.</p>}</section>}
+   {versus&&<section className="versus-score"><b>Ваши дуэли</b>{versus.matches?<p>Ваши победы — {versus.wins} · Поражения — {versus.losses} · Ничьи — {versus.draws}</p>:<p>Вы ещё не играли друг против друга.</p>}</section>}
    <h3>Достижения · {earned.length} / {badges.length}</h3>
    <div className="public-badges">{earned.map(([name,task])=><span key={name} title={task}>★ {name}</span>)}</div>
   </>}

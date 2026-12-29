@@ -116,7 +116,7 @@ test('remote shop submits fixed prices and returns only owned cosmetics',async t
  });
  const result=await wallet.api(a,{action:'buy',item:'ice',price:1});
  const {tasks,...purchase}=result.body;assert.deepEqual(tasks.counts,[0,0,0]);
- assert.deepEqual(purchase,{balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
+ assert.deepEqual(purchase,{pass:{points:0,level:0,claimed:0},balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
 });
 import {dailyGoals,advance,combine,utcDay,earned,tracker,weeklyGoals,weekStart,ahead} from '../src/quests.ts';
 test('tasks rotate at UTC midnight and count actual player placements, not other days',()=>{
@@ -419,4 +419,26 @@ test('previous login awards stay unchanged and legacy week ends at 35',async t=>
  assert.equal((await claim(a)).balance,45);
  assert.deepEqual((await claim(b)).login.paid,[5,10]);
  assert.equal((await claim(b)).balance,15);
+});
+
+test('free pass counts activity, ignores purchases and bonuses and pays each tier once',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());createRoomService(db);
+ const w=createWallet(db),claim={action:'claim-pass',level:30,points:9999};
+ const add=db.prepare('INSERT INTO coin_events(owner,event,amount) VALUES(?,?,1)');
+ for(const event of ['quest:d:0','quest:d:3','weekly:w:3','login:d','level:2','shop:jelly','bot:d:easy'])add.run(a,event);
+ const locked=(await w.api(a,claim)).body;
+ assert.deepEqual(locked.pass,{level:0,points:2,claimed:0});
+ for(const event of ['daily:d','win:1:1','badge:2','weekly:w:1'])add.run(a,event);
+ const before=await balance(a,w);
+ const results=await Promise.all([w.api(a,claim),w.api(a,claim)]);
+ for(const {body} of results){
+  assert.equal(body.balance,before+30);
+  assert.deepEqual(body.pass,{level:2,points:8,claimed:2});
+ }
+ assert.equal((await w.api(b,claim)).body.balance,0);
+ for(let i=0;i<100;i++)add.run(a,'win:other:'+i);
+ const all=(await w.api(a,claim)).body;
+ assert.deepEqual(all.pass,{level:30,points:90,claimed:30});
+ assert.equal(all.balance,before+100+1185);
+ assert.equal((await createWallet(db).api(a,claim)).body.balance,all.balance);
 });

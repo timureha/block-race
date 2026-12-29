@@ -1,10 +1,12 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Coins} from 'lucide-react';
 import type {Tracker} from './quests';
+import type {PassState} from './pass';
 import {coins} from './prices';
 
-type Request=({action:'quests'}&Tracker)|{action:'buy'|'frame';item:string}|{action:'balance'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
+type Request=({action:'quests'}&Tracker)|{action:'buy'|'frame';item:string}|{action:'balance'|'claim-pass'}|{action:'bot-win';level:string}|{action:'revive';mode:'endless';run:string};
 export function useWallet(id:string,profile:boolean,finished:boolean,day?:string,botWin?:string){
+ const [pass,setPass]=useState<PassState|null>(null);
  const [balance,setBalance]=useState<number|null>(null);
  const [error,setError]=useState('');
  const [owned,setOwned]=useState<string[]>([]),[frame,setFrame]=useState('none');
@@ -16,6 +18,7 @@ export function useWallet(id:string,profile:boolean,finished:boolean,day?:string
   if(!Number.isSafeInteger(data.balance))throw Error();
   if(data.tasks)window.dispatchEvent(new CustomEvent('quest-sync',{detail:{id,tasks:data.tasks}}));
   if(n===seq.current||body.action==='buy'||body.action==='frame'){
+   if(data.pass)setPass(data.pass);
    if(Array.isArray(data.owned))setOwned(data.owned);
    if(typeof data.frame==='string')setFrame(data.frame);
    setBalance(data.balance);setError('')}
@@ -34,7 +37,7 @@ export function useWallet(id:string,profile:boolean,finished:boolean,day?:string
   return()=>{window.removeEventListener('coins-earned',update);window.removeEventListener('online',update)};
  },[id]);
  useEffect(()=>{if(finished||day||profile)refresh(botWin)},[id,finished,day,profile,botWin]);
- return {balance,error,refresh,request,owned,frame};
+ return {balance,error,refresh,request,owned,frame,pass};
 }
 
 export function MobileBalance({value,open}:{value:number|null;open:(compact:boolean)=>void}){

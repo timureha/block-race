@@ -1,0 +1,21 @@
+body .compact-app .game-nav .play-hub b{display:inline-flex;align-items:center;gap:3px;color:inherit;border-left:1px solid currentColor;padding-left:6px}
+body .compact-app .game-nav .play-hub b svg{display:block}
+.game-nav .pass-button{position:relative}
+@media(max-width:600px){
+ body .compact-app .game-nav .pass-button span{display:none}
+ body .compact-app .game-nav .play-hub{gap:5px;padding:0 7px}
+}
+.pass-panel{display:grid;gap:12px;color:var(--ink);min-width:0}
+.pass-panel .pass-hero{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(125deg,var(--tile),var(--surface))}
+.pass-hero small{color:var(--lime);font-weight:750}
+.pass-hero strong{font-size:21px}
+.pass-hero progress{width:100%;height:10px;accent-color:var(--lime)}
+.pass-hero span,.pass-panel details{font-size:13px;color:var(--soft)}
+.pass-panel summary{cursor:pointer;font-weight:700}
+.pass-panel ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:0;margin:0}
+.pass-panel li{display:grid;gap:7px;justify-items:center;padding:7px 0;border-radius:10px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.pass-panel li:nth-child(5n){background:linear-gradient(145deg,#ecb13430,var(--surface));border-color:#d3a640}
+.pass-panel li[data-state="Доступно"]{color:var(--accent-ink);background:var(--lime)}
+.pass-panel li[data-state="Получено"]{color:var(--lime);background:var(--tile)}
+.pass-panel li small,.pass-panel li b{display:flex;align-items:center;gap:3px;font-size:12px}
+.pass-panel li b{font-size:13px}

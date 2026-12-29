@@ -1,6 +1,7 @@
 import type {DatabaseSync} from 'node:sqlite';
 import {weekPrizes} from '../src/calendar.ts';
 import {referrals} from './referrals.ts';
+import {passState,rewards as passRewards} from '../src/pass.ts';
 import {experience} from './experience.ts';
 import {levelCoins,progress as levelProgress,trophies,trophy} from '../src/levels.ts';
 import {publicId} from './publicId.ts';
@@ -82,6 +83,17 @@ type Redis=(...args:string[])=>Promise<any>;
 export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
  const refer=referrals(db);
  const insert=db.prepare('INSERT OR IGNORE INTO coin_events(owner,event,amount) VALUES(?,?,?)');
+ const activity=db.prepare(`SELECT
+  COALESCE(SUM(CASE
+   WHEN event GLOB 'weekly:*:[012]' THEN 3
+   WHEN event GLOB 'quest:*:[012]' OR event GLOB 'win:*' OR event GLOB 'daily:*'
+     OR event GLOB 'badge:*' OR event GLOB 'bot:*' THEN 1 ELSE 0 END),0) AS points,
+  COUNT(CASE WHEN event GLOB 'pass1:*' THEN 1 END) AS claimed
+  FROM coin_events WHERE owner=?`);
+ function readPass(id:string){
+  const row=activity.get(id)!;
+  return passState(Number(row.points),Number(row.claimed));
+ }
  const pending=db.prepare('SELECT event,amount FROM coin_events WHERE owner=? AND synced=0');
  const mark=db.prepare('UPDATE coin_events SET synced=1 WHERE owner=? AND event=?');
  const total=db.prepare('SELECT COALESCE(SUM(amount),0) AS balance FROM coin_events WHERE owner=?');
@@ -177,10 +189,14 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
    const weeklyCounts=week?.counts;
    if(week!==undefined&&(week?.day!==monday||!Array.isArray(weeklyCounts)||weeklyCounts.length!==3||weeklyGoals(monday).some((g,i)=>!Number.isSafeInteger(weeklyCounts[i])||weeklyCounts[i]<0||weeklyCounts[i]>g.goal)))return {status:400,body:{}};
    saveTasks(id,{day,counts,week:{day:monday,counts:week?.counts??[0,0,0]}});
+  }else if(action==='claim-pass'){
+   const {claimed,level}=readPass(id);
+   // Unique wallet events make retries safe in both SQLite and Redis.
+   for(let i=claimed;i<level;i++)insert.run(id,'pass1:'+(i+1),passRewards[i]);
   }else if(action!=='balance')return {status:400,body:{}};
   try{
    const body=await settle(id,spend,price,equip);
-   return {status:body.ok?200:409,body};
+   return {status:body.ok?200:409,body:{...body,pass:readPass(id)}};
   }catch{return {status:503,body:{}}}
  }
  let flushing=false;

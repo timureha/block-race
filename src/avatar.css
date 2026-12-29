@@ -13,3 +13,16 @@ body .avatar:has(.face-image),body .portrait:has(.face-image){padding:0}
 .modal .photo-file input{display:none}
 .avatar-edit canvas{display:block;touch-action:none;width:min(192px,65%);aspect-ratio:1;border-radius:50%;margin:16px auto;cursor:grab}
 .modal .avatar-edit input[type=range]{width:100%;height:30px;padding:0;accent-color:var(--lime)}
+
+body i.face-mini{position:relative;display:inline-grid;place-items:center;vertical-align:middle;flex:0 0 auto;width:22px;height:22px;box-sizing:border-box;border-radius:50%;margin:1px 5px 1px 0;line-height:1;overflow:visible}
+.player-link i.face-mini{margin-right:0}
+body i.face-mini[data-frame]:not([data-frame=none]){border:2px solid transparent;background:linear-gradient(var(--panel),var(--surface)) padding-box,var(--rim) border-box}
+body :is(.face-mini,.avatar,.portrait)[data-frame]:not([data-frame=none])::before{
+ content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;padding:3px;
+ background:conic-gradient(transparent 8%,var(--gem) 21%,white 25%,transparent 34%,transparent 60%,#fff9 78%,transparent 85%);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;animation:rim-flow 4s linear infinite
+}
+body i.face-mini[data-frame]:not([data-frame=none])::before{inset:-2px;padding:2px}
+@keyframes rim-flow{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){body :is(.face-mini,.avatar,.portrait)[data-frame]:not([data-frame=none])::before{animation:none}}

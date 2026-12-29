@@ -1,3 +1,4 @@
+import {Mini} from './Avatar';
 import {analyzeReplay} from './replayAnalysis';
 import {decodePath} from './trace';
 import {useEffect,useMemo,useState,useRef,useLayoutEffect} from 'react';
@@ -5,13 +6,13 @@ import {ChevronLeft,ChevronRight,Pause,Play} from 'lucide-react';
 import type {Game} from './game';
 import {frameBoard,type Review} from './review';
 
-export type ReplayPlayer={id:string;name:string;game:Pick<Game,'score'|'review'>};
+export type ReplayPlayer={id:string;name:string;publicId?:string;game:Pick<Game,'score'|'review'>};
 type Player=ReplayPlayer;
 export function MatchReview({players,id}:{players:Player[];id:string}){
  const [index,select]=useState(()=>Math.max(0,players.findIndex(p=>p.id===id)));
  const player=players[index];
  return <div className="match-review">
-  <h2>Разбор партии</h2>
+  <h2><Mini p={player}/>Разбор партии</h2>
   {players.length>1&&<select aria-label="Чьё поле показать" value={index} onChange={e=>select(Number(e.target.value))}>
    {players.map((p,i)=><option key={i} value={i}>{p.id===id?'Ты':p.name} · {p.game.score.toLocaleString('ru')} очк.</option>)}
   </select>}

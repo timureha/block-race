@@ -12,29 +12,40 @@ function preset(i:number){
  ctx.font='110px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(icons[i],96,102);
  return c.toDataURL('image/jpeg',.88);
 }
-const cache=new Map<string,{url:string,time:number}>();
+const cache=new Map<string,{url:string,time:number,frame?:string}>();
 function data(blob:Blob){return new Promise<string>((resolve,reject)=>{
  const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=reject;r.readAsDataURL(blob);
 })}
-export function Face({id,player,name}:{id?:string;player?:string;name:string}){
+const pending=new Map<string,Promise<{url:string,frame:string}>>();
+function lookup(key:string,id?:string,player?:string){
+ const existing=pending.get(key);
+ if(existing)return existing;
+ const task=fetch('/api/avatar'+(player?'?player='+encodeURIComponent(player):''),{headers:id?{authorization:'Bearer '+id}:{}})
+ .then(async r=>{
+  if(!r.ok||r.status!==204&&r.headers.get('content-type')!=='image/jpeg')throw Error();
+  return {url:r.status===204?'':await data(await r.blob()),frame:r.headers.get('X-Frame')||'none'};
+ }).finally(()=>pending.delete(key));
+ pending.set(key,task);return task;
+}
+export function Mini({p}:{p?:{name:string;publicId?:string}}){
+ return p?.publicId?<Face mini name={p.name} player={p.publicId}/>:null;
+}
+export function Face({id,player,name,mini}:{id?:string;player?:string;name:string;mini?:boolean}){
  const key=player||'mine:'+id;
- const [src,set]=useState('');
+ const [src,set]=useState(''),[rim,setRim]=useState('none');
  useEffect(()=>{
   if(!id&&!player)return;
   let alive=true;
   const stored='br-avatar:'+id;
   function refresh(){
    const item=cache.get(key);
-   set(item?.url||(id?localStorage.getItem(stored):'')||'');
+   setRim(item?.frame||'none');set(item?.url||(id?localStorage.getItem(stored):'')||'');
    if(item&&Date.now()-item.time<30000)return;
    const start=Date.now();
-   fetch('/api/avatar'+(player?'?player='+encodeURIComponent(player):''),{headers:id?{authorization:'Bearer '+id}:{}})
-    .then(async r=>{
-     if(!r.ok||r.status!==204&&r.headers.get('content-type')!=='image/jpeg')return;
-     const url=r.status===204?'':await data(await r.blob());
+   lookup(key,id,player).then(({url,frame})=>{
      if((cache.get(key)?.time??0)>start)return;
-     cache.set(key,{time:start,url});
-     if(alive)set(url);
+     cache.set(key,{time:start,url,frame});
+     if(alive){set(url);setRim(frame)}
      if(id)try{localStorage.setItem(stored,url)}catch{}
     }).catch(()=>{});
   }
@@ -42,7 +53,8 @@ export function Face({id,player,name}:{id?:string;player?:string;name:string}){
   const timer=setInterval(()=>{if(!document.hidden)refresh()},45000);
   return()=>{alive=false;clearInterval(timer);window.removeEventListener('avatar-change',refresh);window.removeEventListener('online',refresh)};
  },[key,id,player]);
- return src?<img className="face-image" alt="" src={src}/>:<>{name[0]?.toUpperCase()||'?'}</>;
+ const content=src?<img className="face-image" alt="" src={src}/>:<>{name[0]?.toUpperCase()||'?'}</>;
+ return mini?<i aria-hidden="true" data-frame={rim} className="face-mini">{content}</i>:content;
 }
 export function AvatarEditor({id,name,frame}:{id:string;name:string;frame:string}){
  const [open,show]=useState(false),[choice,choose]=useState(-1),[photo,setPhoto]=useState<HTMLImageElement|null>(null);

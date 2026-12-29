@@ -44,7 +44,7 @@ export function PlayerLink({viewer,player}:{viewer:string;player:Participant}){
  const [open,setOpen]=useState(false);
  if(!player.publicId)return <b>{player.name}</b>;
  return <><button type="button" className="player-link" aria-label={'Профиль игрока '+player.name} onClick={()=>setOpen(true)}>
-  <i className="face-mini"><Face name={player.name} player={player.publicId}/></i><span>{player.name}</span>
+  <Face mini name={player.name} player={player.publicId}/><span>{player.name}</span>
  </button>{open&&createPortal(<PlayerCard viewer={viewer} player={player} close={()=>setOpen(false)}/>,document.body)}</>
 }
 

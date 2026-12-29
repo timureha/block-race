@@ -51,11 +51,11 @@ export function usePartnerPointer(options:Options){
  return {publish,remote:options.canWatch&&(remote?.round??1)===options.round&&remote?.revision===options.revision?remote:null};
 }
 
-export function PointerArrow({x,y,label,bot=false}:{x:number;y:number;label?:string;bot?:boolean}){
+export function PointerArrow({x,y,label,bot=false}:{x:number;y:number;label?:React.ReactNode;bot?:boolean}){
  return <span aria-hidden="true" className={'partner-pointer '+(bot?'bot-pointer':'')} style={{left:x*100+'%',top:y*100+'%','--pointer-x':x*100+'%','--pointer-y':y*100+'%'} as CSSProperties}><MousePointer2 fill="currentColor"/>{label&&<small>{label}</small>}</span>;
 }
 
-export function PartnerDrag({point,label}:{point:RemotePoint;label?:string}){
+export function PartnerDrag({point,label}:{point:RemotePoint;label?:React.ReactNode}){
  const target:DragPose={x:point.x,y:point.y,figureX:point.figureX??point.x,figureY:point.figureY??point.y};
  const shown=useRef(target),[pose,setPose]=useState(target);
  useEffect(()=>{

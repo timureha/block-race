@@ -26,6 +26,11 @@ async function connectPush(){
 }
 await connectPush();
 db.exec('CREATE TABLE IF NOT EXISTS avatars (profile TEXT PRIMARY KEY, image BLOB, changed INTEGER)');
+const frames=new Map<string,string>();
+function cacheFrame(key:string,frame:string){
+ if(frames.size>=4000)frames.delete(frames.keys().next().value!);
+ frames.set(key,frame);
+}
 const avatar=db.prepare('SELECT image,changed FROM avatars WHERE profile=?');
 const send:import('./push.ts').Sender=(...args)=>push?.send(...args);
 const roomApi=createRoomService(db,Date.now,send);
@@ -57,6 +62,11 @@ const server=createServer(async(req,res)=>{
    if(!/^[a-f0-9]{64}$/.test(key)){res.writeHead(401).end();return}
    const previous=avatar.get(key);
    if(req.method==='GET'){
+    if(!mine&&db.prepare('SELECT 1 FROM public_profiles WHERE publicId=?').get(key)){
+     let frame=frames.get(key);
+     if(!frame)try{frame=await wallet.frame(key);cacheFrame(key,frame)}catch{}
+     res.setHeader('X-Frame',frame||'none');
+    }
     if(!previous){res.writeHead(204).end();return}
     res.writeHead(200,{'Content-Type':'image/jpeg'}).end(previous.image as Uint8Array);return;
    }
@@ -93,6 +103,7 @@ const server=createServer(async(req,res)=>{
    }
    if(!account.allowed(auth,cookie)){res.writeHead(401).end(JSON.stringify({error:'Войди в аккаунт заново'}));return}
    const result=url.pathname==='/api/wallet'?await wallet.api(auth,input):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
+   if(url.pathname==='/api/wallet'&&'frame' in result.body&&typeof result.body.frame==='string')cacheFrame(publicId(auth),result.body.frame);
    if(url.pathname==='/api/room'&&input.action==='public-profile'&&result.status===200){
     const frame=await wallet.frame(String(input.publicId)).catch(()=>'none');
     Object.assign(result.body,{frame});

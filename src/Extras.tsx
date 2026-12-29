@@ -5,11 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='pass-50';
+const release='coach-1';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
+  <h3>Тренер и разбор ошибок</h3>
+  <p>В одиночной тренировке выбери «Подсказка». В разборе сравни свой ход с вариантом тренера или переиграй позицию без влияния на результаты.</p>
   <h3>Бесплатный боевой пропуск</h3>
   <p>Листай дорожку из 50 уровней. На 35-м — «Лагуна», на 50-м — «Пульсар» и титул «Повелитель звёзд». Награды за задания теперь нужно забирать вручную. Поиск соперника и список игроков теперь в меню «Играть».</p>
   <h3>Избранное в магазине</h3>

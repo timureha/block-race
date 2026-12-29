@@ -59,7 +59,7 @@ export function resolvePlacement(game:Game,seed:number,slot:number,x:number,y:nu
  const bonus=(collected?200:0)+(rows.length+cols.length)*100+(rows.length+cols.length>1?50*(rows.length+cols.length):0)+clearBonus+allClearBonus+streakBonus;
  const frozen=game.frozen??0;
  const gained=SHAPES[shape].length+(frozen?Math.floor(bonus/2):bonus);
- return {goldCell:gold?.cell,goldBonus:collected?(frozen?100:200):0,game:{...game,...(collected?{goldClaim:collected.wave}:{}),...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak,protection,protectedMove},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
+ return {prior:previewOnly?undefined:[...game.pieces.map(n=>n??-1),slot,game.streak??0,game.protection??0,game.turn,game.frozen??0],goldCell:gold?.cell,goldBonus:collected?(frozen?100:200):0,game:{...game,...(collected?{goldClaim:collected.wave}:{}),...(frozen?{frozen:frozen-1}:{}),board,pieces,turn,over,score:game.score+gained,streak,protection,protectedMove},beforeClear,cleared,rows,cols,placed,gained,allClear,clearBonus:frozen?clearBonus/2:clearBonus,allClearBonus:frozen?allClearBonus/2:allClearBonus,streakBonus:frozen?streakBonus/2:streakBonus};
 }
 export function freezeRival(game:Game,placement:Placement){
  const lines=placement.rows.length+placement.cols.length;

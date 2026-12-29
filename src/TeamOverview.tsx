@@ -1,3 +1,4 @@
+import {OpponentArt} from './Effects';
 import {Mini} from './Avatar';
 import {useState} from 'react';
 import {ChevronLeft,ChevronRight,Crown} from 'lucide-react';
@@ -8,8 +9,8 @@ type Props={room:{players:Member[];finished:boolean;botSize?:number;start:number
 const fmt=(n:number)=>n.toLocaleString('ru');
 const side=(p:Member)=>p.team===0?'🔵':'🟠';
 function Board({p,star}:{p:Member;star?:number}){
- return <span aria-hidden="true" className="review-board scout-grid">{p.game.board.map((cell,i)=>
-  <i key={i} className={'c'+cell+(star===i?' replay-star':'')}/>)}</span>
+ return <span aria-hidden="true" data-skin={p.appearance?.skin??"default"} className="review-board scout-grid">{p.game.board.map((cell,i)=>
+  <i key={i} className={'c'+cell+(star===i?' replay-star':'')}/>) }<OpponentArt key={p.id} player={p}/></span>
 }
 function Viewer({p,room,now,id,list,select}:{p:Member;list:Member[];select:(id:string)=>void}&Props){
  const star=stillPlaying(p)?goldAt(room,now,p.game.goldClaim):null;

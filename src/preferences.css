@@ -16,12 +16,12 @@
 .song-list{max-height:24dvh;overflow:auto;display:grid;gap:5px;grid-template-columns:minmax(0,1fr)}
 .fx-demo{position:relative;overflow:hidden;height:78px}
 .fx-demo i{pointer-events:none}
-body[data-shape=stars] .spark{width:15px;height:15px;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%)}
-body[data-shape=dots] .spark{width:10px;height:10px;border-radius:50%;border:1px solid #fff9}
-body[data-shape=paper] .spark{width:5px;height:15px;border-radius:1px}
-body[data-tint]:not([data-tint=auto]) .spark{background:var(--fx-color)!important}
-body[data-sweep=false] .line-sweep{display:none}
-body[data-pulse=false] .board-wrap.celebrate{animation:none!important}
+[data-shape=stars] .spark{width:15px;height:15px;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%)}
+[data-shape=dots] .spark{width:10px;height:10px;border-radius:50%;border:1px solid #fff9}
+[data-shape=paper] .spark{width:5px;height:15px;border-radius:1px}
+[data-tint]:not([data-tint=auto]) .spark{background:var(--fx-color)!important}
+[data-sweep=false] .line-sweep{display:none}
+.board-wrap.celebrate[data-pulse=false]{animation:none!important}
 
 .modal .preferences button[aria-label="Удалить плейлист"]{flex:0 0 42px}
 .quick-music{display:flex;align-items:center}
@@ -73,7 +73,7 @@ body[data-pulse=false] .board-wrap.celebrate{animation:none!important}
 @keyframes impact-ring{from{transform:translate(-50%,-50%) scale(.3)}to{transform:translate(-50%,-50%) scale(1.9);opacity:0}}
 @keyframes stamp{from{transform:translate(-50%,-50%) scale(1.6)}50%{opacity:1;transform:translate(-50%,-50%)}to{transform:translate(-50%,-50%);opacity:0}}
 @keyframes orbit-pop{from{transform:translate(-50%,-50%) scale(1.45)}to{transform:translate(-50%,-50%) rotate(250deg) scale(.85);opacity:0}}
-body[data-motion=laser] .effects-layer .line-sweep{display:none}
+.effects-layer[data-motion=laser] .line-sweep{display:none}
 .beam{position:absolute;display:block;width:100%;height:0;pointer-events:none;z-index:2}
 .beam b{position:absolute;inset:-2px 0 auto;height:4px;background:white;border-radius:3px;box-shadow:0 0 5px 2px currentColor,0 0 14px 4px currentColor;animation:ray .52s ease-in-out both}
 .beam i{position:absolute;width:3px;height:6px;border-radius:3px;background:currentColor;animation:beam-pair .42s ease-out both}
@@ -91,3 +91,10 @@ body[data-motion=laser] .effects-layer .line-sweep{display:none}
 .treasure i{width:4%;background:linear-gradient(135deg,#fffeb8,#ffbb18,#de8015);border:1px solid #ffed8b;animation:gold-fall .76s ease-in both}
 @keyframes fire-pop{0%{opacity:0;transform:scale(.2)}15%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.3);opacity:0}}
 @keyframes gold-fall{0%{transform:scaleX(.4)}50%{transform:translateY(50cqh) scaleX(1)}100%{transform:translateY(115cqh) scaleX(.25);opacity:0}}
+
+.scout-grid{position:relative}
+.mini-art{position:absolute;inset:4px;pointer-events:none;overflow:hidden;z-index:3}
+.mini-art>.effects-layer{position:absolute;inset:0 auto auto 0!important;width:400%;height:400%;transform-origin:0 0;transform:scale(.25)}
+.scout-overlay .mini-art>.effects-layer{width:125%;height:125%;transform:scale(.8)}
+.mini-art .mini-pulse{animation:mini-flash .32s ease-out}
+@keyframes mini-flash{from{box-shadow:inset 0 0 48px #fff9}}

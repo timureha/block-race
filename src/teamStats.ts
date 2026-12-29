@@ -1,6 +1,7 @@
 import type {Game} from './game.ts';
 
-export type Member={id:string;name:string;team?:0|1;game:Game;withdrawn?:boolean;left?:boolean};
+import type {StyledPlayer} from './playerStyle.ts';
+export type Member=StyledPlayer & {id:string;name:string;team?:0|1;game:Game;withdrawn?:boolean;left?:boolean};
 export function stillPlaying(p:Member){return !p.left&&!p.withdrawn&&!p.game.over}
 export function spectators(players:Member[],id:string){
  const side=players.find(p=>p.id===id)?.team;

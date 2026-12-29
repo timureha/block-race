@@ -1,7 +1,7 @@
 import type {Placement} from './game.ts';
 
 const options={
- skin:['default','classic','bright','jelly','prism','arcade','nova','circuit'],
+ skin:['default','classic','bright','jelly','prism','arcade','nova','circuit','pulsar'],
  landing:['plain','ripple','flash','orbit','runes'],
  full:['gold','aurora','fireworks','treasure'],
  motion:['classic','blast','laser','gravity','echo','prismwave','voltage'],

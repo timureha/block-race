@@ -32,7 +32,7 @@ export function AppearancePanel({wallet,id,name,preview}:{wallet:ReturnType<type
  const mounted=useRef(true);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  const current={theme,skin,frame:wallet.frame};
- const owns=(i:Item)=>(!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
+ const owns=(i:Item)=>(!i.pass&&!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
  const available=(look:Look)=>categories.every(category=>category==='frame'&&trophy(look.frame)&&wallet.owned.includes(look.frame)||items.some(i=>i.category===category&&i.id===look[category]&&owns(i)));
  function store(next:Look[]){
   try{localStorage.setItem(key,JSON.stringify(next));setLooks(next);setError('')}

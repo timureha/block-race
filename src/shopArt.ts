@@ -7,7 +7,7 @@ const palette=[
  ['red','#ffb3af','#ff525c','#a31348'],
 ];
 function texture(style:string,[,light,base,dark]:string[]){
- const path=style==='prism'?`
+ const path=style==="pulsar"?`<rect width="64" height="64" rx="12" fill="${dark}"/><rect x="3" y="3" width="58" height="58" rx="10" fill="url(#g)" stroke="${light}" stroke-width="2"/><circle cx="32" cy="32" r="20" fill="${dark}" opacity=".46"/><ellipse cx="32" cy="32" rx="29" ry="10" transform="rotate(-32 32 32)" fill="none" stroke="${light}" stroke-width="3"/><path fill="white" d="M32 9L37 27L52 32L37 37L32 55L27 37L12 32L27 27Z"/><circle cx="13" cy="12" r="3" fill="white"/>`:style==='prism'?`
  <rect width="64" height="64" rx="8" fill="${dark}"/>
  <path fill="${light}" d="M3 16 16 3H48L61 16 48 48 16 61 3 48Z"/>
  <path fill="${base}" d="M16 3 48 3 61 16 61 48 48 61 16 61 3 48 17 17Z"/>
@@ -31,5 +31,5 @@ function texture(style:string,[,light,base,dark]:string[]){
  return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
 }
 const rules=document.createElement('style');
-rules.textContent=['prism','arcade','jelly'].map(id=>'[data-skin="'+id+'"]{'+palette.map(p=>'--block-'+p[0]+':'+texture(id,p)).join(';')+'}').join('');
+rules.textContent=['prism','arcade','jelly','pulsar'].map(id=>'[data-skin="'+id+'"]{'+palette.map(p=>'--block-'+p[0]+':'+texture(id,p)).join(';')+'}').join('');
 document.head.appendChild(rules);

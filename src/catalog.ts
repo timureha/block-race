@@ -1,5 +1,5 @@
 export type Category='skin'|'theme'|'frame';
-export type Item={id:string;category:Category|'effect';slot?:'landing'|'motion'|'full';name:string;price:number;badge?:number};
+export type Item={id:string;category:Category|'effect';slot?:'landing'|'motion'|'full';name:string;price:number;pass?:boolean;badge?:number};
 export const rewards:Item[]=[
  {id:'nova',category:'skin',name:'Сверхновая',price:0,badge:0},
  {id:'circuit',category:'skin',name:'Микросхема',price:0,badge:9},
@@ -23,6 +23,7 @@ export const catalog:Item[]=[
  {id:'orbit',category:'effect',slot:'landing',name:'Орбита',price:35},
  {id:'prismwave',category:'effect',slot:'motion',name:'Спектр',price:55},
  {id:'fireworks',category:'effect',slot:'full',name:'Фейерверк',price:75},
+ {id:'pulsar',category:'skin',name:'Пульсар',price:0,pass:true},
  ...rewards,
 ];
 export const findItem=(id:unknown)=>catalog.find(item=>item.id===id);

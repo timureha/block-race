@@ -405,7 +405,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
    }
    if(input.action==='showcase'){
     const mask=Number(db.prepare('SELECT badges FROM public_profiles WHERE id=?').get(id)?.badges??0);
-    if(!validShowcase(input.showcase,mask))throw new ApiError('Выберите открытый титул и до трёх разных достижений.');
+    if(!validShowcase(input.showcase,mask,!!db.prepare("SELECT 1 FROM coin_events WHERE owner=? AND event='pass1:50'").get(id)))throw new ApiError('Выберите открытый титул и до трёх разных достижений.');
     const {title,pins}=input.showcase;
     db.prepare('INSERT OR REPLACE INTO showcases VALUES(?,?)').run(id,JSON.stringify({title,pins}));
     return {status:200,body:{title,pins}};

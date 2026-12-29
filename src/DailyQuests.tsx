@@ -59,7 +59,7 @@ export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s
    const reward=earned(synced.current).reduce((sum,v,i)=>sum+v-before[i],0);
    const weekly=earned(synced.current.week,true).reduce((sum,v,i)=>sum+v-priorWeek[i],0);
    if((reward||weekly)&&saving.current){
-    const text=(weekly?(reward?'Задания дня и недели':'Задания недели'):'Задания дня')+' · +'+(reward+weekly)+' монет';
+    const text=(weekly?(reward?'Задания дня и недели':'Задания недели'):'Задания дня')+' · забери награду';
     toast(text);notify(id,'quests-'+data.tasks.day+'-'+[...earned(synced.current),...earned(synced.current.week,true)].join('-'),text,Date.now(),undefined,false);
    }
    update(tracker(data.tasks.day,current.current,synced.current));
@@ -80,7 +80,12 @@ export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s
    document.removeEventListener('visibilitychange',flush);
   };
  },[id]);
- return {record,progress:current.current,synced:synced.current,save,failed};
+ async function claim(weekly:boolean,day:string,index:number|'all'){
+  const result=await wallet.request({action:'claim-quests',day,weekly,index});
+  if(!result.paid)throw Error();
+  window.dispatchEvent(new Event('coins-earned'));
+ }
+ return {record,progress:current.current,synced:synced.current,save,failed,claim,paid:wallet.paid};
 }
 type Tasks=ReturnType<typeof useQuests>;
 export function QuestButton({tasks,open}:{tasks:Tasks;open:()=>void}){
@@ -93,10 +98,19 @@ function completed(p:Tracker,weekly:boolean){
  return earned(weekly?p.week:p,weekly).slice(0,3).filter(Boolean).length;
 }
 export function DailyQuests({tasks,shop}:{tasks:Tasks;shop:()=>void}){
- const [weekly,setWeekly]=useState(()=>completed(tasks.synced,false)===3&&completed(tasks.synced,true)<3);
+ const [weekly,setWeekly]=useState(false);
+ const [busy,wait]=useState(false),[error,fail]=useState(false);
  const progress=weekly?tasks.progress.week:tasks.progress;
  const goals=(weekly?weeklyGoals:dailyGoals)(progress.day);
- const paid=earned(weekly?tasks.synced.week:tasks.synced,weekly);
+ const available=earned(weekly?tasks.synced.week:tasks.synced,weekly);
+ const paid=tasks.paid?.day===tasks.synced.day?(weekly?tasks.paid.weekly:tasks.paid.daily):[0,0,0,0];
+ const ready=available.reduce((sum,v,i)=>sum+(paid[i]?0:v),0);
+ async function collect(index:number|'all'){
+  if(busy)return;
+  wait(true);fail(false);
+  try{await tasks.claim(weekly,progress.day,index)}catch{fail(true)}finally{wait(false)}
+ }
+ const button=(i:number)=><button className="quest-claim" disabled={busy} onClick={()=>collect(i)}>Забрать</button>;
  const extra=weekly?weeklyBonus:bonus;
  const total=goals.reduce((sum,g)=>sum+g.reward,extra);
  const [now,tick]=useState(Date.now);
@@ -110,11 +124,13 @@ export function DailyQuests({tasks,shop}:{tasks:Tasks;shop:()=>void}){
   <p>До обновления · {days>0&&days+' д. '}{time}</p>
   {goals.map((g,i)=><div key={i} className="quest-row">
    <strong>{g.label}</strong><Gold value={g.reward}/>
-   <progress aria-label={g.label} value={progress.counts[i]} max={g.goal}/><small>{paid[i]?<><Check size={14}/> Получено</>:progress.counts[i]+' / '+g.goal}</small>
+   <progress aria-label={g.label} value={progress.counts[i]} max={g.goal}/><small>{paid[i]?<><Check size={14}/> Получено</>:available[i]?button(i):progress.counts[i]+' / '+g.goal}</small>
   </div>)}
-  <div className="quest-row"><strong><Gift size={18}/> {paid[3]?'Бонус получен':'Выполни все три'}</strong><Gold value={extra}/></div>
+  <div className="quest-row"><strong><Gift size={18}/> {paid[3]?'Бонус получен':available[3]?'Бонус':'Выполни все три'}</strong><Gold value={extra}/>{!!available[3]&&!paid[3]&&button(3)}</div>
+  {!!ready&&<button className="primary" disabled={busy} onClick={()=>collect('all')}>Забрать все · +{ready} 🪙</button>}
+  {error&&<p role="alert">Не удалось получить награду. Попробуй ещё раз.</p>}
   {tasks.failed&&<button className="text-button" onClick={()=>void tasks.save()}>Повторить синхронизацию</button>}
-  <p>Твои ходы во всех режимах идут в оба набора. Монеты начисляются автоматически. Обновление {weekly?'по понедельникам':'каждый день'} в 00:00 UTC.</p>
+  <p>Забери монеты и очки пропуска до обновления заданий {weekly?'по понедельникам':'каждый день'} в 00:00 UTC.</p>
   <button className="secondary" onClick={shop}>В магазин · получено {paid.reduce((s,n)=>s+n,0)} из {total}</button>
  </section>
 }

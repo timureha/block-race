@@ -31,7 +31,7 @@ export function Shop({account,wallet,name,back,initial}:{account:string;initial?
  const [preview,select]=useState<Item|null>(selected??null);
  const [busy,setBusy]=useState(false),[message,report]=useState('');
  const current=useRef({theme:document.body.dataset.theme??defaults.theme,skin:document.body.dataset.skin??defaults.skin});
- const owns=(i:Item)=>(!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
+ const owns=(i:Item)=>(!i.pass&&!i.price&&i.badge===undefined)||wallet.owned.includes(i.id);
  const active=(i:Item)=>i.category==='effect'?!!i.slot&&fx[i.slot]===i.id:i.id===(i.category==='frame'?wallet.frame:current.current[i.category]);
  const storageKey='shop-favorites:'+account;
  const [favorites,saveFavorites]=useState<string[]>(()=>{
@@ -64,7 +64,7 @@ export function Shop({account,wallet,name,back,initial}:{account:string;initial?
   return()=>{document.body.dataset[category]=current.current[category]};
  },[preview]);
  async function apply(item:Item){
-  if(busy||item.badge!==undefined&&!owns(item))return;
+  if(busy||(item.pass||item.badge!==undefined)&&!owns(item))return;
   report('');setBusy(true);
   try{
    if(!owns(item)||item.category==='frame'){
@@ -94,9 +94,9 @@ export function Shop({account,wallet,name,back,initial}:{account:string;initial?
    <button className="shop-save" aria-pressed={favorites.includes(preview.id)} onClick={()=>toggleFavorite(preview.id)}><Heart size={16} fill={favorites.includes(preview.id)?'currentColor':'none'}/>{favorites.includes(preview.id)?'В избранном':'В избранное'}</button><Rarity item={preview}/>
    <p>{preview.slot?slotNames[preview.slot]+' · Только визуальный эффект':preview.category==='frame'?'Рамку увидят другие игроки в вашем профиле.':preview.category==='theme'?'Примерка темы действует до закрытия окна.':'Так будут выглядеть фигуры на вашем поле.'}</p>
    {preview.badge!==undefined&&<p>Награда за «{badges[preview.badge][0]}» · {badges[preview.badge][1]}</p>}
-   {!owned&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
-   <button className="primary" disabled={busy||(!owned&&preview.badge!==undefined)||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>
-    {busy?'Сохраняем…':owned?active(preview)?'Уже выбрано':'Применить':preview.badge!==undefined?'Только за достижение':<>Купить и применить <Gold value={preview.price}/></>}
+   {!owned&&!preview.pass&&preview.badge===undefined&&wallet.balance!==null&&<p>{short>0?'Не хватает '+short+' монет':'После покупки останется '+(wallet.balance-preview.price)+' монет'}</p>}
+   <button className="primary" disabled={busy||(!owned&&(!!preview.pass||preview.badge!==undefined))||short>0||(!owned&&wallet.balance===null)||active(preview)&&!!owned} onClick={()=>apply(preview)}>
+    {busy?'Сохраняем…':owned?active(preview)?'Уже выбрано':'Применить':preview.pass?'Уровень 50 боевого пропуска':preview.badge!==undefined?'Только за достижение':<>Купить и применить <Gold value={preview.price}/></>}
    </button>
    <button className="text-button" data-nav-back={fromList.current||busy?true:undefined} disabled={busy} onClick={()=>{select(null);report('')}}>Назад к списку</button>
   </div>:<>
@@ -108,7 +108,7 @@ export function Shop({account,wallet,name,back,initial}:{account:string;initial?
    <div className="shop-grid">{items.map(item=><button className="shop-item" key={item.id} aria-pressed={active(item)} onClick={()=>{fromList.current=true;scroll.current=root.current?.closest('.modal')?.scrollTop??0;select(item);report('')}}>
     <span className="shop-art"><Sample item={item} name={name}/></span>
     <b>{favorites.includes(item.id)&&<Heart size={12} fill="currentColor"/>} {item.name}</b><Rarity item={item}/>
-    {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:item.badge!==undefined?<small>★ За достижение</small>:<Gold value={item.price}/>}
+    {active(item)&&owns(item)?<small><Check size={14}/> Выбрано</small>:owns(item)?<small>Применить</small>:item.pass?<small>Пропуск · 50</small>:item.badge!==undefined?<small>★ За достижение</small>:<Gold value={item.price}/>}
    </button>)}</div>
   </>}
  </div>

@@ -11,7 +11,7 @@ export function Honors({value}:{value:Showcase}){
  </div>
 }
 
-export function EditHonors({id,value,mask,done}:{id:string;value:Showcase;mask:number;done:(v:Showcase)=>void}){
+export function EditHonors({id,value,mask,done,pass}:{pass:boolean;id:string;value:Showcase;mask:number;done:(v:Showcase)=>void}){
  const [draft,set]=useState<Showcase|null>(null),[error,report]=useState(''),[busy,wait]=useState(false);
  const [tab,choose]=useState<'title'|'pins'>('title');
  if(!draft)return <><Honors value={value}/><button className="text-button edit-honors" onClick={()=>{set(value);report('')}}><Award size={16}/> Титул и витрина</button></>;
@@ -34,8 +34,8 @@ export function EditHonors({id,value,mask,done}:{id:string;value:Showcase;mask:n
    <button aria-pressed={!naming} onClick={()=>choose('pins')}>Витрина · {pins.length}/3</button>
   </div>
   <p>{naming?'Титул виден под ником. Нажмите ещё раз, чтобы снять его.':'Закрепите до трёх достижений в порядке выбора.'}</p>
-  <div className="honor-list">{badges.map(([name,task],i)=>{
-   const selected=naming?title===i:pins.includes(i),locked=!(mask&(1<<i));
+  <div className="honor-list">{(naming?[...badges,['Боевой пропуск','Уровень 50']]:badges).map(([name,task],i)=>{
+   const selected=naming?title===i:pins.includes(i),locked=i===10?!pass:!(mask&(1<<i));
    return <button key={i} disabled={busy||locked||(!naming&&!selected&&pins.length===3)} aria-pressed={selected}
     onClick={()=>set(naming?{pins,title:selected?null:i}:{title,pins:selected?pins.filter(n=>n!==i):[...pins,i]})}>
     <span><b>{naming?titles[i]:name}</b><small>{naming?'«'+name+'» · ':''}{task}</small></span>

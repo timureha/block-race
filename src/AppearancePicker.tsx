@@ -10,7 +10,7 @@ export function AppearancePicker({owned,active,busy,choose,category,icon}:Picker
  const count=owned.filter(id=>trophy(id)).length;
  const options=[...free,...catalog,...trophies.slice(0,count+1)].filter(i=>i.category===category);
 
- const unlocked=(i:Item)=>(!i.price&&i.badge===undefined&&!trophy(i.id))||owned.includes(i.id);
+ const unlocked=(i:Item)=>(!i.pass&&!i.price&&i.badge===undefined&&!trophy(i.id))||owned.includes(i.id);
 
  const title=category==='theme'?'Темы оформления':category==='skin'?'Скины блоков':'Рамки профиля';
  return <section className="appearance">
@@ -18,7 +18,7 @@ export function AppearancePicker({owned,active,busy,choose,category,icon}:Picker
   <div className={category+'-picker'} role="group" aria-label={title}>
    {options.map(item=>{
     const locked=!unlocked(item),selected=!locked&&active===item.id;
-    const label=trophy(item.id)?item.name+' · уровень '+item.id.slice(6):locked&&item.badge!==undefined?item.name+' · '+badges[item.badge][1]:locked?item.name+' · закрыто · цена '+item.price+' монет · примерить бесплатно':item.name;
+    const label=locked&&item.pass?'Пульсар · уровень 50 боевого пропуска':trophy(item.id)?item.name+' · уровень '+item.id.slice(6):locked&&item.badge!==undefined?item.name+' · '+badges[item.badge][1]:locked?item.name+' · закрыто · цена '+item.price+' монет · примерить бесплатно':item.name;
     return <button type="button" key={item.id} data-skin={category==='skin'?item.id:undefined}
      title={label} aria-label={label}
      disabled={busy||locked&&!!trophy(item.id)} aria-pressed={selected} onClick={()=>choose(item)}>

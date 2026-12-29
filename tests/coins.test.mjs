@@ -116,6 +116,8 @@ test('remote shop submits fixed prices and returns only owned cosmetics',async t
  });
  const result=await wallet.api(a,{action:'buy',item:'ice',price:1});
  const {tasks,...purchase}=result.body;assert.deepEqual(tasks.counts,[0,0,0]);
+ assert.deepEqual(purchase.paid.daily,[0,0,0,0]);
+ delete purchase.paid;
  assert.deepEqual(purchase,{pass:{points:0,level:0,claimed:0},balance:20,ok:true,frame:'ice',owned:['ice','jelly']});
 });
 import {dailyGoals,advance,combine,utcDay,earned,tracker,weeklyGoals,weekStart,ahead} from '../src/quests.ts';
@@ -139,7 +141,13 @@ test('daily coins, including the bonus, are paid once and stale saves cannot rol
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  createRoomService(db);
  const w=createWallet(db),day=utcDay(),goals=dailyGoals(day).map(g=>g.goal);
- const save=counts=>w.api(a,{action:'quests',day,counts,amount:9000});
+ const upload=counts=>w.api(a,{action:'quests',day,counts,amount:9000});
+ const take=index=>w.api(a,{action:'claim-quests',day,index,weekly:false});
+ const save=async counts=>{const res=await upload(counts);return res.status===200?take('all'):res};
+ assert.equal((await upload([goals[0],0,0])).body.balance,0);
+ assert.equal((await take(1)).body.balance,0);
+ assert.equal((await take(0)).body.balance,10);
+ assert.equal((await take(0)).body.balance,10);
  assert.equal((await save([goals[0],0,0])).body.balance,10);
  assert.equal((await save([0,goals[1],0])).body.balance,25);
  assert.equal((await save(goals)).body.balance,55);
@@ -178,7 +186,12 @@ test('weekly rewards persist across sync retries and old clients and reject inva
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  createRoomService(db);const w=createWallet(db),day=utcDay(),monday=weekStart(day);
  const counts=dailyGoals(day).map(g=>g.goal),goals=weeklyGoals(monday).map(g=>g.goal);
- const post=week=>w.api(a,{action:'quests',day,counts,week});
+ const post=async week=>{
+  const res=await w.api(a,{action:'quests',day,counts,week});
+  if(res.status!==200)return res;
+  await w.api(a,{action:'claim-quests',day,weekly:false,index:'all'});
+  return w.api(a,{action:'claim-quests',day:monday,weekly:true,index:'all'});
+ };
  assert.equal((await post({day:'1900-01-01',counts:goals})).status,400);
  assert.equal((await post({day:monday,counts:[goals[0]+1,0,0]})).status,400);
  assert.equal((await post({day:monday,counts:[goals[0],0,0]})).body.balance,95);
@@ -436,9 +449,22 @@ test('free pass counts activity, ignores purchases and bonuses and pays each tie
   assert.deepEqual(body.pass,{level:2,points:8,claimed:2});
  }
  assert.equal((await w.api(b,claim)).body.balance,0);
- for(let i=0;i<100;i++)add.run(a,'win:other:'+i);
+ for(let i=0;i<150;i++)add.run(a,'win:other:'+i);
  const all=(await w.api(a,claim)).body;
- assert.deepEqual(all.pass,{level:30,points:90,claimed:30});
- assert.equal(all.balance,before+100+1185);
+ assert.deepEqual(all.pass,{level:50,points:150,claimed:50});
+ assert.equal(all.balance,before+150+2500);
+ assert.ok(all.owned.includes('lagoon')&&all.owned.includes('pulsar'));
+ assert.equal((await w.api(a,{action:'buy',item:'pulsar'})).status,400);
+ assert.equal((await w.api(a,{action:'buy',item:'lagoon'})).body.balance,all.balance);
  assert.equal((await createWallet(db).api(a,claim)).body.balance,all.balance);
+ const api=createRoomService(db);
+ const show=id=>api('POST',id,{action:'showcase',showcase:{title:10,pins:[]}});
+ assert.equal(show(a).status,200);
+ assert.equal(show(b).status,400);
+ add.run(b,'shop:lagoon');
+ for(let i=0;i<105;i++)add.run(b,'win:gift:'+i);
+ const gift=await w.api(b,claim);
+ assert.equal(gift.body.balance,106+1185+4*45+75+50);
+ assert.equal((await w.api(b,claim)).body.balance,gift.body.balance);
+ assert.ok(!gift.body.owned.includes('pulsar'));
 });

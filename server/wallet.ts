@@ -52,6 +52,14 @@ end
 for i=5,#ARGV,2 do
  if redis.call('HSETNX',k,ARGV[i],ARGV[i+1])==1 then balance=balance+tonumber(ARGV[i+1]) end
 end
+if redis.call('HEXISTS',k,'pass1:35')==1 and redis.call('HSETNX',k,'pass-lagoon',1)==1 then
+ if redis.call('HSETNX',k,'shop:lagoon',0)==1 then
+  redis.call('HSET',k,'owned',(redis.call('HGET',k,'owned') or '')..',lagoon')
+ else
+  balance=balance+50
+  redis.call('HSET',k,'balance',balance,'lagoon-refund',50)
+ end
+end
 local spend=ARGV[1]
 local ok=1
 if spend~='' and redis.call('HEXISTS',k,spend)==0 then
@@ -66,7 +74,7 @@ if spend~='' and redis.call('HEXISTS',k,spend)==0 then
  end
 end
 if #ARGV>4 or spend~='' then redis.call('HSET',k,'balance',balance) end
-local rewards=''
+local rewards=redis.call('HEXISTS',k,'pass1:50')==1 and ',pulsar' or ''
 local earnedFrame=false
 ${rewards.map(i=>"if redis.call('HEXISTS',k,'badge:"+i.badge+"')==1 then rewards=rewards..',"+i.id+"'"+(i.category==='frame'?" if equip=='"+i.id+"' then earnedFrame=true end":"")+" end").join('\n')}
 local milestone=string.match(equip,'^level%-(%d+)$')
@@ -105,8 +113,20 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
   const old=readTasks(id);
   const merged=tracker(progress.day,progress,old?JSON.parse(String(old)):null);
   db.prepare('INSERT OR REPLACE INTO quest_progress VALUES(?,?)').run(id,JSON.stringify(merged));
-  earned(merged.week,true).forEach((amount,i)=>{if(amount)insert.run(id,'weekly:'+merged.week.day+':'+i,amount)});
-  earned(merged).forEach((amount,i)=>{if(amount)insert.run(id,'quest:'+progress.day+':'+i,amount)});
+ }
+ function questPaid(id:string,p:Tracker,weekly:boolean){
+  const period=weekly?p.week:p;
+  return earned(period,weekly).map((value,i)=>exists.get(id,(weekly?'weekly:':'quest:')+period.day+':'+i)?value:0);
+ }
+ function claimQuests(id:string,weekly:boolean,date:unknown,index:unknown){
+  const raw=readTasks(id);
+  const p=tracker(utcDay(),raw?JSON.parse(String(raw)):null);
+  const period=weekly?p.week:p;
+  if(date!==period.day||!['all',0,1,2,3].includes(index as number))return false;
+  earned(period,weekly).forEach((value,i)=>{
+   if(value&&(index==='all'||index===i))insert.run(id,(weekly?'weekly:':'quest:')+period.day+':'+i,value);
+  });
+  return true;
  }
  async function frame(profile:string){
   if(!/^[a-f0-9]{64}$/.test(profile))return 'none';
@@ -130,12 +150,17 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
    for(const row of rows)mark.run(id,row.event);
    return {tasks,balance:result[0] as number,ok:!!result[1],frame:result[2]??'none',owned:String(result[3]??'').split(',').filter(Boolean).concat(frames)};
   }
+  if(exists.get(id,'pass1:35')&&!exists.get(id,'pass-lagoon')){
+   if(exists.get(id,'shop:lagoon'))insert.run(id,'lagoon-refund',50);
+   else insert.run(id,'shop:lagoon',0);
+   insert.run(id,'pass-lagoon',0);
+  }
   let balance=Number(total.get(id)?.balance);
   if(spend&&!exists.get(id,spend)){
    if(balance<price)return {balance,ok:false};
    insert.run(id,spend,-price);balance-=price;
   }
-  const unlocked=(i:typeof catalog[number])=>exists.get(id,i.badge===undefined?'shop:'+i.id:'badge:'+i.badge);
+  const unlocked=(i:typeof catalog[number])=>i.pass?exists.get(id,'pass1:50'):exists.get(id,i.badge===undefined?'shop:'+i.id:'badge:'+i.badge);
   if(equip){
    if(equip!=='none'&&!frames.includes(equip)&&!catalog.some(i=>i.id===equip&&unlocked(i)))return {balance,ok:false};
    db.prepare('INSERT OR REPLACE INTO frames(profile,frame) VALUES(?,?)').run(publicId(id),equip);
@@ -174,7 +199,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
   let spend='',price:number=coins.revive,equip='';
   const item=findItem(input.item);
   if(action==='revive'&&input.mode==='endless'&&typeof run==='string'&&/^\d{1,10}-\d{10,15}$/.test(run))spend='revive:'+run;
-  else if(action==='buy'&&item&&item.badge===undefined){
+  else if(action==='buy'&&item&&!item.pass&&item.badge===undefined){
    spend='shop:'+item.id;price=item.price;
    if(item.category==='frame')equip=item.id;
   }else if(action==='frame'&&(input.item==='none'||trophy(input.item)||item?.category==='frame'))equip=String(input.item);
@@ -189,6 +214,8 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
    const weeklyCounts=week?.counts;
    if(week!==undefined&&(week?.day!==monday||!Array.isArray(weeklyCounts)||weeklyCounts.length!==3||weeklyGoals(monday).some((g,i)=>!Number.isSafeInteger(weeklyCounts[i])||weeklyCounts[i]<0||weeklyCounts[i]>g.goal)))return {status:400,body:{}};
    saveTasks(id,{day,counts,week:{day:monday,counts:week?.counts??[0,0,0]}});
+  }else if(action==='claim-quests'){
+   if(typeof input.weekly!=='boolean'||!claimQuests(id,input.weekly,input.day,input.index))return {status:400,body:{}};
   }else if(action==='claim-pass'){
    const {claimed,level}=readPass(id);
    // Unique wallet events make retries safe in both SQLite and Redis.
@@ -196,7 +223,7 @@ export function createWallet(db:DatabaseSync,remote?:Redis,clock=Date.now){
   }else if(action!=='balance')return {status:400,body:{}};
   try{
    const body=await settle(id,spend,price,equip);
-   return {status:body.ok?200:409,body:{...body,pass:readPass(id)}};
+   return {status:body.ok?200:409,body:{...body,pass:readPass(id),...(body.tasks?{paid:{day:body.tasks.day,daily:questPaid(id,body.tasks,false),weekly:questPaid(id,body.tasks,true)}}:{})}};
   }catch{return {status:503,body:{}}}
  }
  let flushing=false;

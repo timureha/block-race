@@ -5,13 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='pass-1';
+const release='pass-50';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
   <h3>Бесплатный боевой пропуск</h3>
-  <p>Открывай 30 уровней за активность и забирай монеты по кнопке с билетом. Поиск соперника и список игроков теперь в меню «Играть».</p>
+  <p>Листай дорожку из 50 уровней. На 35-м — «Лагуна», на 50-м — «Пульсар» и титул «Повелитель звёзд». Награды за задания теперь нужно забирать вручную. Поиск соперника и список игроков теперь в меню «Играть».</p>
   <h3>Избранное в магазине</h3>
   <p>Нажми на сердечко в карточке предмета, чтобы сохранить его на устройстве. Фильтр «Хватает монет» покажет, что можно купить прямо сейчас.</p>
   <h3>Больше монет</h3>
@@ -37,7 +37,7 @@ export function UpdatesButton({open}:{open:()=>void}){
 }
 
 export function Rarity({item}:{item:Item}){
- const index=item.badge!==undefined||item.id.startsWith('level-')?4:item.price>=90?3:item.price>=60?2:item.price>0?1:0;
+ const index=item.pass||item.badge!==undefined||item.id.startsWith('level-')?4:item.price>=90?3:item.price>=60?2:item.price>0?1:0;
  return <span className={'rarity tier-'+index}>{['Обычный','Редкий','Эпический','Легендарный','Эксклюзив'][index]}</span>
 }
 

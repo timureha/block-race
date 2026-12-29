@@ -17,7 +17,15 @@ public class Game extends Activity {
   super.onActivityResult(request,result,data);
   if(request!=42||picker==null)return;
   Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
-  picker.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())?new Uri[]{uri}:null);
+  List<Uri> selected=new ArrayList<>();
+  if(result==RESULT_OK&&data!=null&&data.getClipData()!=null){
+   ClipData clip=data.getClipData();
+   for(int i=0;i<clip.getItemCount();i++){
+    Uri u=clip.getItemAt(i).getUri();
+    if(u!=null&&"content".equals(u.getScheme()))selected.add(u);
+   }
+  }else if(uri!=null&&"content".equals(uri.getScheme()))selected.add(uri);
+  picker.onReceiveValue(selected.isEmpty()?null:selected.toArray(new Uri[0]));
   picker=null;
  }
  static final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -72,7 +80,10 @@ public class Game extends Activity {
    @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
     if(picker!=null)picker.onReceiveValue(null);
     picker=callback;
-    try{startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),42);}
+    boolean audio=false;
+    for(String type:params.getAcceptTypes())if(type.startsWith("audio/"))audio=true;
+    try{startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+     .setType(audio?"audio/*":"image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,audio&&params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE),42);}
     catch(ActivityNotFoundException e){picker=null;callback.onReceiveValue(null);}
     return true;
    }

@@ -1,0 +1,26 @@
+.compact-app .game-nav .mode-nav-button{background:var(--lime)!important;color:#15200f!important;font-weight:850;flex:0 0 auto;padding:0 13px;border:0}
+.compact-app .game-nav .mode-nav-button span{display:inline!important}
+.compact-app .game-nav .mode-nav-button svg{color:inherit}
+@media(max-width:480px){.compact-app .game-nav .mode-nav-button{padding:0 9px;font-size:13px}.compact-app .game-nav .mode-nav-button svg{display:none}.compact-app .game-nav{gap:4px}}
+.modal .preferences{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.preferences>div,.preferences form,.song-list div{display:flex;align-items:center;gap:8px}
+.modal .preferences :is(button,input,select){min-width:0;margin:0;padding:9px;border-radius:12px;font:inherit;font-size:14px;min-height:40px}
+.modal .preferences button:not(.primary),.preferences select{background:var(--surface);color:inherit;border:1px solid #8886}
+.modal .preferences button[aria-pressed=true]{color:var(--lime);border-color:var(--lime)}
+.preferences select,.preferences>div button,.preferences form input{flex:1}
+.preferences select option{background:var(--panel);color:var(--text)}
+.modal .preferences input[type=range]{padding:0;accent-color:var(--lime);height:32px}
+.modal .preferences input[type=color]{width:46px;padding:3px}
+.modal .preferences input[hidden]{display:none}
+.preferences>b,.song-list button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:left}
+.song-list{max-height:24dvh;overflow:auto;display:grid;gap:5px;grid-template-columns:minmax(0,1fr)}
+.fx-demo{position:relative;overflow:hidden;height:78px}
+.fx-demo i{pointer-events:none}
+body[data-shape=stars] .spark{width:15px;height:15px;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%)}
+body[data-shape=dots] .spark{width:10px;height:10px;border-radius:50%;border:1px solid #fff9}
+body[data-shape=paper] .spark{width:5px;height:15px;border-radius:1px}
+body[data-tint]:not([data-tint=auto]) .spark{background:var(--fx-color)!important}
+body[data-sweep=false] .line-sweep{display:none}
+body[data-pulse=false] .board-wrap.celebrate{animation:none!important}
+
+.modal .preferences button[aria-label="Удалить плейлист"]{flex:0 0 42px}

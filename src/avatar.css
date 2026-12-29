@@ -59,3 +59,22 @@ body .portrait{--edge:.21em}
 body :is(.face-mini,.avatar,.portrait)[data-frame=royal]::before{background-size:320% 100%}
 body :is(.face-mini,.avatar,.portrait)[data-frame=summit]::before{background-size:100% 280%}
 @media(prefers-reduced-motion:reduce){body :is(.face-mini,.avatar,.portrait)[data-frame]:not([data-frame=none])::before{animation:none}}
+
+.modal:has(.profile-top){--cover-pad:20px;padding:var(--cover-pad)}
+.modal:has(.profile-top)>.close{z-index:5;background:#10131ac9;color:white;border-radius:50%}
+.avatar-edit:has(.profile-top){margin-top:0}
+.profile-top{text-align:center}
+.cover-art{position:relative;margin:calc(-1 * var(--cover-pad)) calc(-1 * var(--cover-pad)) 0;aspect-ratio:3;background:radial-gradient(ellipse at 80% 130%,#bafa7f88,transparent 58%),linear-gradient(125deg,#243951,#246b67)}
+.cover-art img,.cover-art canvas{display:block;width:100%;height:auto;aspect-ratio:3;border-radius:0;margin:0;touch-action:none}
+.modal .cover-edit{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:8px 12px;color:#fff;background:#10131ac9;font-size:13px;font-weight:700}
+.modal .profile-top .identity,.modal .profile-top>.portrait{position:relative;display:grid;place-items:center;margin:-24px auto 0;width:80px;height:80px;border-radius:50%;padding:0;background-color:var(--panel);box-shadow:0 0 0 4px var(--panel)}
+.modal .profile-top .identity{background:var(--panel);border:0;gap:0}
+.modal .profile-top .portrait{width:80px;height:80px;font-size:30px;background-color:var(--panel);box-sizing:border-box}
+.modal .profile-top .identity>svg{position:absolute;bottom:0;left:-3px;background:#191e28;color:white;padding:5px;width:24px;height:24px;border-radius:50%}
+.modal .profile-top h2{margin:12px 0 16px;text-align:center;padding:0;overflow-wrap:anywhere;font-size:22px}
+.cover-tools{display:grid;gap:10px}
+.swatches,.cover-actions{display:flex;gap:8px;align-items:center;justify-content:center}
+.modal .swatches button,.modal .swatches input{margin:0;padding:0;width:clamp(24px,8vw,33px);height:auto;aspect-ratio:1;border:1px solid #9997;border-radius:50%;cursor:pointer}
+.swatches button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px}
+.modal .cover-tools input[type=range]{padding:0;height:28px;accent-color:var(--lime)}
+.cover-actions button{flex:1}

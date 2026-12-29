@@ -89,8 +89,7 @@ export function AvatarEditor({id,name,frame}:{id:string;name:string;frame:string
   }catch{report('Не удалось сохранить фото. Проверь соединение.')}finally{wait(false)}
  }
  return <section className="avatar-edit">
- <button className="identity" aria-expanded={open} onClick={()=>show(!open)}>
- <span className="portrait" data-frame={frame}><Face id={id} name={name}/></span><b>{name}</b><Camera size={19}/>{open?'Свернуть':'Аватар'}</button>
+ <ProfileTop id={id} name={name} frame={frame} onAvatar={()=>show(!open)}/>
  {open&&<><div className="face-list">{samples.map((url,i)=><button key={i} aria-label={'Аватар '+icons[i]} aria-pressed={choice===i} onClick={()=>{choose(i);setPhoto(null);report('')}}><img src={url} alt=""/></button>)}</div>
  {android&&android.version()<4?<button className="secondary" onClick={()=>android?.download()}>Обновить APK для загрузки фото</button>:<label className="photo-file">Выбрать фото<input hidden type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>}
  {photo&&<><canvas width={192} height={192} ref={canvas} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag.current=[e.clientX,e.clientY,clamp(pos[0],w),clamp(pos[1],h)]}} onLostPointerCapture={()=>drag.current=null} onPointerMove={e=>{const d=drag.current;if(!d)return;const k=192/e.currentTarget.clientWidth;move([clamp(d[2]+(e.clientX-d[0])*k,w),clamp(d[3]+(e.clientY-d[1])*k,h)])}}/>
@@ -98,4 +97,71 @@ export function AvatarEditor({id,name,frame}:{id:string;name:string;frame:string
  <p>Аватар виден всем игрокам.</p>{error&&<p role="alert">{error}</p>}
  <button className="primary" disabled={busy||!photo&&choice<0} onClick={save}>{busy?'Сохраняем…':'Сохранить аватар'}</button></>}
  </section>
+}
+export function ProfileTop({id,player,name,frame,onAvatar}:{id?:string;player?:string;name:string;frame:string;onAvatar?:()=>void}){
+ const [saved,setSaved]=useState(''),[edit,setEdit]=useState(false),[color,paint]=useState('#4862a8');
+ const [img,setImg]=useState<HTMLImageElement|null>(null),[zoom,scale]=useState(1),[offset,move]=useState([0,0]);
+ const [busy,wait]=useState(false),[error,report]=useState('');
+ const ref=useRef<HTMLCanvasElement>(null),drag=useRef<number[]|null>(null);
+ const storage='br-banner:'+id;
+ useEffect(()=>{
+  let active=true;
+  const refresh=async()=>{
+   try{
+    const r=await fetch('/api/banner'+(player?'?player='+encodeURIComponent(player):''),{headers:id?{authorization:'Bearer '+id}:{}});
+    if(!r.ok||r.status!==204&&r.headers.get('content-type')!=='image/jpeg')return;
+    const url=r.status===204?'':await data(await r.blob());
+    if(active){setSaved(url);if(id)localStorage.setItem(storage,url)}
+   }catch{}
+  };
+  if(id)setSaved(localStorage.getItem(storage)||'');
+  if(!edit&&(id||player))void refresh();
+  return()=>{active=false};
+ },[id,player,edit,storage]);
+ const ratio=img?Math.max(720/img.width,240/img.height)*zoom:1;
+ const w=(img?.width||0)*ratio,h=(img?.height||0)*ratio;
+ const limit=(v:number,n:number)=>Math.max(-n/2,Math.min(n/2,v));
+ useEffect(()=>{
+  const ctx=ref.current?.getContext('2d');if(!ctx)return;
+  ctx.fillStyle=color;ctx.fillRect(0,0,720,240);
+  if(img)ctx.drawImage(img,(720-w)/2+limit(offset[0],w-720),(240-h)/2+limit(offset[1],h-240),w,h);
+ },[edit,color,img,w,h,offset]);
+ async function load(file:File){
+  if(file.size>15*1024*1024||!/^image\/(jpeg|png|webp|avif|gif)$/.test(file.type)){report('Выбери JPG, PNG или WebP до 15 МБ.');return}
+  const photo=new Image(),url=URL.createObjectURL(file);
+  wait(true);report('');
+  try{photo.src=url;await photo.decode();move([0,0]);scale(1);setImg(photo)}
+  catch{report('Не удалось открыть фото.')}finally{URL.revokeObjectURL(url);wait(false)}
+ }
+ async function save(){
+  if(!id||!ref.current)return;
+  wait(true);report('');
+  try{
+   let url='';
+   for(const q of [.87,.75,.6,.45,.3]){url=ref.current.toDataURL('image/jpeg',q);if(url.length<128000)break}
+   const body=Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
+   const r=await fetch('/api/banner',{method:'POST',headers:{authorization:'Bearer '+id,'Content-Type':'image/jpeg'},body});
+   if(!r.ok){report(r.status===429?'Подожди пару секунд и повтори.':'Не удалось сохранить баннер.');return}
+   setSaved(url);setEdit(false);setImg(null);
+   try{localStorage.setItem(storage,url)}catch{}
+  }catch{report('Проверь соединение и повтори попытку.')}finally{wait(false)}
+ }
+ const face=<span className="portrait" data-frame={frame}><Face id={id} player={player} name={name}/></span>;
+ return <div className="profile-top">
+ <div className="cover-art">{edit?<canvas ref={ref} width={720} height={240}
+ onPointerDown={e=>{if(!img)return;e.currentTarget.setPointerCapture(e.pointerId);drag.current=[e.clientX,e.clientY,limit(offset[0],w-720),limit(offset[1],h-240)]}}
+ onLostPointerCapture={()=>drag.current=null}
+ onPointerMove={e=>{const d=drag.current;if(!d)return;const k=720/e.currentTarget.clientWidth;move([limit(d[2]+(e.clientX-d[0])*k,w-720),limit(d[3]+(e.clientY-d[1])*k,h-240)])}}/>:saved&&<img alt="" src={saved}/>}
+ {id&&!edit&&<button className="cover-edit" onClick={()=>{report('');setEdit(true)}}><Camera size={15}/> Баннер</button>}</div>
+ {onAvatar&&!edit?<button className="identity" aria-label="Изменить аватар" onClick={onAvatar}>{face}<Camera size={14}/></button>:face}
+ <h2>{name}</h2>
+ {edit&&<div className="cover-tools">
+ <div className="swatches">{['#21786a','#4862a8','#743db6','#b93761','#e48127','#252939'].map(c=><button key={c} aria-label={'Цвет '+c} aria-pressed={!img&&color===c} style={{background:c}} onClick={()=>{paint(c);setImg(null)}}/>)}
+ <input aria-label="Свой цвет" type="color" value={color} onChange={e=>{paint(e.target.value);setImg(null)}}/></div>
+ {android&&android.version()<4?<button className="secondary" onClick={()=>android?.download()}>Обновить APK для фото</button>:<label className="photo-file">Выбрать фото<input hidden type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(file)void load(file);e.target.value=''}}/></label>}
+ {img&&<label>Перетащи фото · Масштаб {Math.round(zoom*100)}%<input type="range" min="1" max="4" step=".01" value={zoom} onChange={e=>{const z=+e.target.value;move([limit(offset[0],w-720)*z/zoom,limit(offset[1],h-240)*z/zoom]);scale(z)}}/></label>}
+ <small>Баннер виден всем игрокам</small>{error&&<p role="alert">{error}</p>}
+ <div className="cover-actions"><button className="secondary" disabled={busy} onClick={()=>{setEdit(false);setImg(null)}}>Отмена</button><button className="primary" disabled={busy} onClick={save}>Сохранить</button></div>
+ </div>}
+ </div>
 }

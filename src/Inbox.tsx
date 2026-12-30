@@ -1,3 +1,4 @@
+import {badgeCount} from './badgeCount';
 import {android,permission} from './android';
 import {useEffect,useState} from 'react';
 import {Bell} from 'lucide-react';
@@ -39,7 +40,7 @@ export function BellButton({id,open,click}:{id:string;open:boolean;click:()=>voi
   update();window.addEventListener('inbox-update',update);window.addEventListener('storage',update);
   return()=>{window.removeEventListener('inbox-update',update);window.removeEventListener('storage',update)};
  },[open,id]);
- return <button className="icon bell" aria-label="Уведомления" onClick={click}><Bell size={18}/>{unread>0&&<small>{unread>9?'9+':unread}</small>}</button>
+ return <button className="icon bell" aria-label="Уведомления" onClick={click}><Bell size={18}/>{unread>0&&<small>{badgeCount(unread)}</small>}</button>
 }
 
 export function Inbox({id,daily}:{id:string;daily:()=>void}){

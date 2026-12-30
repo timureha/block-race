@@ -1,3 +1,4 @@
+import {badgeCount} from './badgeCount';
 import {useEffect,useRef,useState} from 'react';
 import {ListChecks,Check,Gift} from 'lucide-react';
 import {tracker,ahead,weeklyGoals,weeklyBonus,advance,utcDay,dailyGoals,bonus,earned,type QuestMove,type Tracker} from './quests';
@@ -97,7 +98,7 @@ export function QuestButton({tasks,open}:{tasks:Tasks;open:()=>void}){
  const pending=rewards(tasks,false).pending+rewards(tasks,true).pending;
  const count=completed(tasks.synced,false)+completed(tasks.synced,true);
  return <button className="nav-button quest-link" title="Задания дня и недели" aria-label="Задания дня и недели" onClick={()=>{void tasks.save();open()}}>
-  <ListChecks size={18}/>{pending>0&&<sup className="nav-count" title={"Наград к сбору: "+pending}>{pending}</sup>}<span>Задания</span><b>{count===6?'✓':count+'/6'}</b>
+  <ListChecks size={18}/>{pending>0&&<sup className="nav-count" title={"Наград к сбору: "+pending}>{badgeCount(pending)}</sup>}<span>Задания</span><b>{count===6?'✓':count+'/6'}</b>
  </button>
 }
 function completed(p:Tracker,weekly:boolean){

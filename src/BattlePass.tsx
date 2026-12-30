@@ -1,3 +1,4 @@
+import {badgeCount} from './badgeCount';
 import {useLayoutEffect,useRef,useState} from 'react';
 import {Ticket,Check,Lock,Coins,ChevronLeft,ChevronRight} from 'lucide-react';
 import {rewards,step,type PassState} from './pass';
@@ -7,7 +8,7 @@ import './pass.css';
 export function PassButton({pass,open}:{pass:PassState|null;open:()=>void}){
  const pending=pass?pass.level-pass.claimed:0;
  return <button className="nav-button pass-button" aria-label="Боевой пропуск" title="Боевой пропуск" onClick={open}>
-  <Ticket size={18}/><span>Пропуск</span>{pending>0&&<sup className="nav-count" title={"Наград к сбору: "+pending}>{pending}</sup>}
+  <Ticket size={18}/><span>Пропуск</span>{pending>0&&<sup className="nav-count" title={"Наград к сбору: "+pending}>{badgeCount(pending)}</sup>}
  </button>
 }
 export function BattlePass({wallet}:{wallet:ReturnType<typeof useWallet>}){

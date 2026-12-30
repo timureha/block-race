@@ -1,3 +1,4 @@
+import {badgeCount} from './badgeCount';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowUp,MessageCircle,X} from 'lucide-react';
@@ -9,7 +10,7 @@ type Message={seq:number;mine:boolean;text:string;at:number};
 export function MessageButton({peer,count=0,compact=false}:{peer:Person;count?:number;compact?:boolean}){
  return <button type="button" className={compact?'dm-short':'secondary dm-open'} aria-label={'Написать · '+peer.name}
   onClick={()=>window.dispatchEvent(new CustomEvent('direct-chat',{detail:peer}))}>
-  <MessageCircle size={18}/>{!compact&&'Написать'}{count>0&&<sup>{count>99?'99+':count}</sup>}
+  <MessageCircle size={18}/>{!compact&&'Написать'}{count>0&&<sup>{badgeCount(count)}</sup>}
  </button>
 }
 export function Messenger({id,countdown}:{id:string;countdown:number}){

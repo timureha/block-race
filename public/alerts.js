@@ -4,13 +4,15 @@ self.addEventListener('push',event=>{
  if(!event.data)return;
  const {text,tag,type,until}=event.data.json();
  if(Date.now()>until)return;
- event.waitUntil(self.registration.showNotification('Block Race',{
-  body:text,tag,icon:'/icon-192.png',data:{type,until},renotify:false
- }).then(async()=>{
-  if(type!=='test')return;
+ event.waitUntil((async()=>{
   const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(type!=='test'&&tabs.some(tab=>tab.visibilityState==='visible'))return;
+  await self.registration.showNotification('Block Race',{
+  body:text,tag,icon:'/icon-192.png',data:{type,until},renotify:false
+ });
+  if(type!=='test')return;
   for(const tab of tabs)tab.postMessage({delivered:tag});
- }));
+ })());
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();

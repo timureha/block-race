@@ -43,8 +43,27 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
  }
  const vapidDetails={subject:'https://block-race-5mwu.onrender.com/',...keys};
  const has=(id:string,type:Category)=>[...devices.values()].some(d=>d.owner===publicId(id)&&d.types.includes(type));
+ const foreground=new Map<string,Map<string,number>>();
+ let sweepAt=0;
+ function visibility(id:string,tab:unknown,visible:unknown){
+  if(typeof tab!=='string'||!/^\w{1,24}$/.test(tab)||typeof visible!=='boolean'||!/^[-a-zA-Z0-9]{20,80}$/.test(id))return;
+  const now=Date.now(),owner=publicId(id);
+  if(now>=sweepAt){
+   sweepAt=now+30000;
+   for(const [key,tabs] of foreground){
+    for(const [name,expires] of tabs)if(expires<=now)tabs.delete(name);
+    if(!tabs.size)foreground.delete(key);
+   }
+  }
+  const tabs=foreground.get(owner)??new Map<string,number>();
+  if(visible){
+   if(tabs.size<32||tabs.has(tab))tabs.set(tab,now+12000);
+   foreground.set(owner,tabs);
+  }else tabs.delete(tab);
+ }
  async function sendOne(key:string,d:Device,type:Category|'test',text:string,tag:string,ttl:number){
   try{
+   if(type!=='test'&&Array.from(foreground.get(d.owner)?.values()??[]).some(until=>until>Date.now()))return true;
    await deliver(d.sub,JSON.stringify({type,text,tag,until:Date.now()+ttl*1000}),{vapidDetails,TTL:ttl,timeout:8000,urgency:type==='daily'?'normal':'high'});
    return true;
   }catch(e:any){
@@ -77,6 +96,7 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
  const lastTest=new Map<string,number>();
  async function api(id:string,input:Record<string,unknown>){
   if(!/^[-a-zA-Z0-9]{20,80}$/.test(id))return {status:401,body:{}};
+  if(input.action==='hidden'){visibility(id,input.tab,false);return {status:200,body:{}}}
   if(input.action==='key')return {status:200,body:{key:keys!.publicKey,durable}};
   const sub=input.sub as Device['sub'];
   if(!validSubscription(sub))return {status:400,body:{}};
@@ -101,5 +121,5 @@ export async function makePush(db:DatabaseSync,deliver=webpush.sendNotification.
   }else return {status:400,body:{}};
   return {status:200,body:{ok:true}};
  }
- return {api,send,has,daily,redis:durable?redis:undefined};
+ return {api,send,has,daily,visibility,redis:durable?redis:undefined};
 }

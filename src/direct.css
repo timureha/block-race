@@ -1,8 +1,8 @@
 body .online-player .dm-short,.dm-window button,.dm-open{display:flex;align-items:center;justify-content:center;gap:6px}
 body .online-player .dm-short,.dm-window button{border:0;background:var(--surface);color:var(--ink);height:34px;width:34px;flex:none;padding:0;border-radius:50%;position:relative}
 body .online-player .dm-short{color:var(--lime)}
-.dm-short sup,.dm-open sup,.dm-count{background:#ffcf61;color:#2c2007;border-radius:12px;padding:2px 5px;font:800 10px/1.1 system-ui}
-.dm-short sup,.online-button .dm-count{position:absolute;right:-4px;top:-4px;z-index:2}
+.dm-short sup,.dm-open sup{background:#ffcf61;color:#2c2007;border-radius:12px;padding:2px 5px;font:800 10px/1.1 system-ui}
+.dm-short sup{position:absolute;right:-4px;top:-4px;z-index:2}
 .dm-window{width:min(420px,94vw);height:min(550px,82dvh);max-height:92dvh;box-sizing:border-box;padding:0;margin:auto;inset:0;position:fixed;overflow:hidden;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 54px #0006;overscroll-behavior:contain}
 .dm-window[open]{display:flex;flex-direction:column}
 .dm-window::backdrop{background:#04091696;backdrop-filter:blur(4px)}
@@ -18,3 +18,6 @@ body .online-player .dm-short{color:var(--lime)}
 .dm-window form button{width:40px;height:40px;background:var(--lime);color:var(--panel)}
 .dm-window [role=alert]{padding:6px 12px;white-space:normal}
 @media(max-width:400px){body .online-list .online-player:has(.dm-short){gap:4px;padding-inline:4px}body .online-player:has(.dm-short) button.friend-star{width:23px}body .online-player:has(.dm-short) .secondary{padding-inline:6px;font-size:12px}}
+
+body .compact-app .game-nav :is(.play-hub,.quest-link){position:relative;overflow:visible}
+body .compact-app .game-nav button .nav-count{position:absolute;top:-6px;right:-4px;z-index:3;display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:20px;background:#bc1845;color:white;box-shadow:0 0 0 2px var(--panel);font:800 11px/1 system-ui}

@@ -11,7 +11,7 @@ export function write(key:string,value:unknown){
 export function inbox(id:string){return read<Notice[]>('inbox:'+id,[])}
 export const enabled=()=>(android?android.permitted():typeof Notification!=='undefined'&&Notification.permission==='granted')&&read('block-alerts',false as boolean);
 async function show(text:string,tag:string){
- if(!enabled())return;
+ if(!enabled()||document.visibilityState==='visible')return;
  const type=tag.split('-')[0] as Category;
  if(!preferences().includes(type)||remote)return;
  if(android){if(type!=='daily')android.notifyGame(tag,text);return}
@@ -19,10 +19,13 @@ async function show(text:string,tag:string){
  try{
   if('serviceWorker' in navigator){
    await navigator.serviceWorker.register('/alerts.js');
-   await (await navigator.serviceWorker.ready).showNotification('Block Race',options);
+   const worker=await navigator.serviceWorker.ready;
+   if(!document.hidden)return;
+   await worker.showNotification('Block Race',options);
    return;
   }
  }catch{}
+ if(!document.hidden)return;
  try{const n=new Notification('Block Race',options);n.onclick=()=>{window.focus();n.close()}}catch{}
 }
 const processed=new Set<string>();

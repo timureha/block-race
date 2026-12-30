@@ -110,6 +110,7 @@ const server=createServer(async(req,res)=>{
     return;
    }
    if(!account.allowed(auth,cookie)){res.writeHead(401).end(JSON.stringify({error:'Войди в аккаунт заново'}));return}
+   if(url.pathname==='/api/lobby'&&req.method==='POST')push?.visibility(auth,input.tab,input.visible);
    const result=url.pathname==='/api/wallet'?await wallet.api(auth,input,network):url.pathname==='/api/push'?(await push?.api(auth,input)??{status:503,body:{}}):(url.pathname==='/api/lobby'?lobbyApi:roomApi)(req.method||'GET',auth,input);
    if(url.pathname==='/api/wallet'&&result.status===200&&(('created' in result&&result.created)||input.action==='redeem-referral'||input.action==='claim-login')){
     try{await save()}catch{res.writeHead(503).end(JSON.stringify({error:'Не удалось подтвердить сохранение. Открой приглашения ещё раз.'}));return}

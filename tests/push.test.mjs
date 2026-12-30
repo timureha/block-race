@@ -20,6 +20,13 @@ test('subscriptions persist, filter categories, remove expired endpoints and pro
  const save={action:'save',sub,types:['invite']};
  assert.equal((await push.api(a,save)).status,200);
  assert.equal((await push.api(b,{action:'remove',sub})).status,403);
+ push.visibility(a,'first',true);
+ push.visibility(a,'second',true);
+ push.send(a,'invite','friend','visible');
+ await push.api(a,{action:'hidden',tab:'first'});
+ push.send(a,'invite','friend','second');
+ assert.equal(events.length,0);
+ await push.api(a,{action:'hidden',tab:'second'});
  push.send(a,'daily','today','day');push.send(a,'invite','friend','join',60);
  assert.deepEqual(events.map(x=>x.type),['invite']);
  const again=await makePush(db,async()=>{throw {statusCode:410}});

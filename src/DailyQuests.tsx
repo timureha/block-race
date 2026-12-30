@@ -88,10 +88,16 @@ export function useQuests(id:string,wallet:ReturnType<typeof useWallet>,toast:(s
  return {record,progress:current.current,synced:synced.current,save,failed,claim,paid:wallet.paid};
 }
 type Tasks=ReturnType<typeof useQuests>;
+function rewards(tasks:Tasks,weekly:boolean){
+ const available=earned(weekly?tasks.synced.week:tasks.synced,weekly);
+ const paid=tasks.paid?.day===tasks.synced.day?(weekly?tasks.paid.weekly:tasks.paid.daily):[0,0,0,0];
+ return {available,paid,pending:available.filter((v,i)=>v>0&&!paid[i]).length};
+}
 export function QuestButton({tasks,open}:{tasks:Tasks;open:()=>void}){
+ const pending=rewards(tasks,false).pending+rewards(tasks,true).pending;
  const count=completed(tasks.synced,false)+completed(tasks.synced,true);
  return <button className="nav-button quest-link" title="Задания дня и недели" aria-label="Задания дня и недели" onClick={()=>{void tasks.save();open()}}>
-  <ListChecks size={18}/><span>Задания</span><b>{count===6?'✓':count+'/6'}</b>
+  <ListChecks size={18}/>{pending>0&&<sup className="nav-count" title={"Наград к сбору: "+pending}>{pending}</sup>}<span>Задания</span><b>{count===6?'✓':count+'/6'}</b>
  </button>
 }
 function completed(p:Tracker,weekly:boolean){
@@ -102,8 +108,7 @@ export function DailyQuests({tasks,shop}:{tasks:Tasks;shop:()=>void}){
  const [busy,wait]=useState(false),[error,fail]=useState(false);
  const progress=weekly?tasks.progress.week:tasks.progress;
  const goals=(weekly?weeklyGoals:dailyGoals)(progress.day);
- const available=earned(weekly?tasks.synced.week:tasks.synced,weekly);
- const paid=tasks.paid?.day===tasks.synced.day?(weekly?tasks.paid.weekly:tasks.paid.daily):[0,0,0,0];
+ const {available,paid}=rewards(tasks,weekly);
  const ready=available.reduce((sum,v,i)=>sum+(paid[i]?0:v),0);
  async function collect(index:number|'all'){
   if(busy)return;

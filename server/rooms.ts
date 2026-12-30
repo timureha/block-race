@@ -1,4 +1,4 @@
-import {strength,strengths,openSeats,botDecision,reaction} from '../src/royale.ts';
+import {type ExitReason,strength,strengths,openSeats,botDecision,reaction} from '../src/royale.ts';
 import {directMessages} from './messages.ts';
 import {moveAccuracy,matchAccuracy,prizes,type AccuracyRun} from './accuracy.ts';
 import {BOT_LEVELS,chooseBotMove,type Difficulty} from '../src/bot.ts';
@@ -15,7 +15,7 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {fresh,freezeRival,resolvePlacement,buildSequence,fits,type Game} from '../src/game.ts';
 function liveBoard({review,...game}:Game){return game}
 import {appearance,botStyle,moveArt,type StyledPlayer} from '../src/playerStyle.ts';
-export type Player=StyledPlayer & {tier?:number;out?:number;scoredAt?:number;aim?:AccuracyRun;cpu?:boolean;nextMove?:number;activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
+export type Player=StyledPlayer & {tier?:number;out?:number;outReason?:ExitReason;scoredAt?:number;aim?:AccuracyRun;cpu?:boolean;nextMove?:number;activity?:number;idleExit?:boolean;ready?:boolean;rematchReady?:boolean;left?:boolean;id:string;name:string;game:Game;withdrawn?:boolean;team?:0|1};
 export type Rating={rating:number;wins:number;losses:number;draws:number};
 export type Room={royaleBots?:number;royale?:boolean;cuts?:number;accuracyBonus?:number;unrewarded?:boolean;botSize?:number;botLevel?:Difficulty;gold?:boolean;attack?:boolean;dailyDate?:string;rematchClosed?:boolean;round?:number;endReason?:'survival'|'time'|'target'|'no_moves'|'player_left'|'cancelled';endedBy?:string;endedActors?:string[];coop?:boolean;nextPlayer?:number;revision?:number;lastMove?:{revision:number;actor:number;slot:number;x:number;y:number};teamBattle?:boolean;winnerTeam?:0|1|null;race?:boolean;ranked?:boolean;winCoins?:number;rated?:boolean;ratingDeltas?:number[];ratingAfter?:number[];seed:number;sequence?:number[][];target:number;mode?:'score'|'time'|'endless';duration?:number;players:Player[];start:number|null;end:number|null;winner:string|null;finished:boolean};
 type Input={royaleBots?:number;royale?:boolean;nonce?:string;seen?:number;after?:number;showcase?:unknown;appearance?:unknown;botSize?:number;botLevel?:Difficulty;path?:string;recent?:number;add?:boolean;publicId?:string;endlessBest?:number;badges?:number;details?:boolean;gold?:boolean;attack?:boolean;kind?:string;text?:string;round?:number;ready?:boolean;figureX?:number;figureY?:number;active?:boolean;pointerX?:number;pointerY?:number;pointerSeq?:number;coop?:boolean;revision?:number;teamBattle?:boolean;team?:number;race?:boolean;ranked?:boolean;action?:string;name?:string;target?:number;mode?:string;duration?:number;code?:string;slot?:number;x?:number;y?:number;score?:number};
@@ -257,6 +257,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
     const move=chooseBotMove({...p.game,review:undefined},room.seed,room.sequence,botDecision(tier),Math.random,undefined,true);
     if(move){
      const result=resolvePlacement(p.game,room.seed,move.slot,move.x,move.y,room.sequence);
+     p.art=moveArt(result);
      p.game=recorded(result,undefined,undefined,at);
      p.scoredAt=at;
     }else p.game.over=true;
@@ -353,18 +354,19 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
   if(!room.royale||room.start===null||room.finished)return false;
   const alive=room.players.filter(p=>!p.out);
   let changed=false;
-  function eliminate(p:Player){
+  function eliminate(p:Player,reason:ExitReason){
+   p.outReason=reason;
    p.out=alive.length;p.game.over=true;alive.splice(alive.indexOf(p),1);changed=true;
   }
-  for(const p of [...alive])if(p.game.over||p.withdrawn)eliminate(p);
+  for(const p of [...alive])if(p.game.over||p.withdrawn)eliminate(p,p.idleExit?'idle':p.withdrawn?'left':'space');
   // Do not simulate an unattended bot match after every human has left.
   if(room.royaleBots&&room.players.every(p=>p.cpu||p.left)){
    const remaining=alive.slice().sort((a,b)=>compareSurvivors(room,b,a));
-   while(remaining.length>1)eliminate(remaining.shift()!);
+   while(remaining.length>1)eliminate(remaining.shift()!,'empty');
   }
   while(alive.length>1&&nextCut(room)<=at){
-   const lowest=alive.slice().sort((a,b)=>compareSurvivors(room,b,a))[0];
-   eliminate(lowest);room.cuts=(room.cuts??0)+1;
+   const [lowest,next]=alive.slice().sort((a,b)=>compareSurvivors(room,b,a));
+   eliminate(lowest,lowest.game.score<next.game.score?'score':lowest.scoredAt!==next.scoredAt?'slower':'joined');room.cuts=(room.cuts??0)+1;
   }
   if(alive.length<=1){
    room.finished=true;room.end=at;room.winner=alive[0]?.id??null;room.endReason='survival';changed=true;
@@ -601,7 +603,7 @@ export function createRoomService(db:DatabaseSync,now=Date.now,send?:import('./p
      room.nextPlayer=room.coop?round%room.players.length:0;room.revision=0;
      delete room.rematchClosed;delete room.endReason;delete room.endedBy;delete room.endedActors;delete room.winnerTeam;delete room.lastMove;
      delete room.accuracyBonus;delete room.unrewarded;delete room.rated;delete room.winCoins;delete room.ratingDeltas;delete room.ratingAfter;
-     room.players.forEach(p=>{p.game=structuredClone(game);delete p.aim;delete p.art;delete p.nextMove;delete p.activity;delete p.idleExit;delete p.out;delete p.scoredAt;delete p.withdrawn;delete p.left;delete p.ready;delete p.rematchReady;});
+     room.players.forEach(p=>{p.game=structuredClone(game);delete p.aim;delete p.art;delete p.nextMove;delete p.activity;delete p.idleExit;delete p.out;delete p.outReason;delete p.scoredAt;delete p.withdrawn;delete p.left;delete p.ready;delete p.rematchReady;});
      pointers.delete(input.code!.toUpperCase());signals.delete(input.code!.toUpperCase());
     }
     saveRoom(input.code!.toUpperCase(),room);return {status:200,body:view(room,id,input.code!)};

@@ -362,13 +362,13 @@ test('royale eliminates one every 30 seconds, fixes places and resets on rematch
  assert.equal(read().royale,true);
  assert.equal(post(c,'move',{slot:0,x:0,y:0,round:1,score:0}).status,200);
  now+=29999;assert.ok(read().players.every(p=>!p.out));
- now++;assert.equal(read().players[1].out,3);assert.equal(read().finished,false);
+ now++;assert.equal(read().players[1].out,3);assert.equal(read().players[1].outReason,'joined');assert.equal(read().finished,false);
  assert.equal(post(b,'move',{slot:0,x:0,y:0}).status,409);
  now+=30000;
- assert.equal(read().finished,true);assert.deepEqual(read().players.map(p=>p.place),[2,3,1]);
+ assert.equal(read().finished,true);assert.deepEqual(read().players.map(p=>p.place),[2,3,1]);assert.equal(read().players[0].outReason,'score');
  assert.equal(post(c,'history').body.history[0].mode,'royale');
  for(const id of ids)assert.equal(post(id,'rematch',{round:1,ready:true}).status,200);
- assert.equal(read().round,2);assert.ok(read().players.every(p=>!p.out&&!p.game.over));
+ assert.equal(read().round,2);assert.ok(read().players.every(p=>!p.out&&!p.outReason&&!p.game.over));
  now=read().start;
  post(c,'resign',{round:2});post(b,'resign',{round:2});assert.equal(read().winner,'you');
 });

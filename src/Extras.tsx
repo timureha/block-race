@@ -5,11 +5,13 @@ import {levelCoins,progress,trophies} from './levels';
 import type {Item} from './catalog';
 import './extras.css';
 
-const release='royale-bots-1';
+const release='royale-watch-1';
 export function Updates({back}:{back:()=>void}){
  useEffect(()=>{localStorage.setItem('br-news',release)},[]);
  return <div className="news"><button className="text-button" onClick={back}>← Настройки</button>
   <h2>Что нового</h2>
+  <h3>Наблюдение за битвой</h3>
+  <p>После выбывания переключайся между полями игроков и ботов. Причины выбывания остаются в таблице участников.</p>
   <h3>Королевская битва</h3>
   <p>До 25 участников. Создатель комнаты выбирает количество ботов до старта. Боты пяти уровней сложности играют вместе с людьми. Каждые 30 секунд выбывает последний по очкам. В профиле соперника сравни показатели дуэлей. У взаимного друга можно смотреть сетевой матч.</p>
   <h3>Тренер и разбор ошибок</h3>

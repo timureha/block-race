@@ -26,3 +26,10 @@ export function reaction(tier:number,rng=Math.random){
 export function openSeats(room:{royale?:boolean;royaleBots?:number;players:unknown[];start?:number|null}){
  return ROYALE_LIMIT-room.players.length-(room.start==null?room.royaleBots??0:0);
 }
+
+export type ExitReason='score'|'slower'|'joined'|'space'|'idle'|'left'|'empty';
+export const exitLabels:Record<ExitReason,string>={
+ score:'Меньше всего очков',slower:'При равном счёте набрал очки позже',
+ joined:'При равенстве показателей вошёл позже',space:'Закончилось место на поле',
+ idle:'Бездействие',left:'Покинул матч',empty:'Все игроки покинули матч'
+};

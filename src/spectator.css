@@ -23,3 +23,16 @@ body .compact-app .royale-lobby.ready-overlay :is(h2,p,.primary){margin:1px 0}
  .royale-lobby.ready-overlay>svg{display:none}
  .royale-lobby.ready-overlay h2{font-size:16px}
 }
+
+.royale-watch{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;gap:6px;align-items:center;width:100%;height:68px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-align:center}
+.royale-watch button,.royale-watch select{color:var(--ink);background:var(--tile);border:1px solid var(--line);border-radius:10px}
+.royale-watch button{height:44px;display:grid;place-items:center}
+.royale-watch label{display:flex;gap:6px;justify-content:center;align-items:center;margin:0}
+.royale-watch select{min-width:0;max-width:85%;height:32px;font-size:13px;font-weight:700;text-overflow:ellipsis}
+.royale-watch strong{display:block;color:var(--lime);font-size:12px;margin-top:3px}
+.royale-exit{pointer-events:none;position:fixed;z-index:85;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:var(--panel);box-shadow:0 6px 24px #0005;border:1px solid var(--line);border-radius:13px;padding:8px 14px;max-width:94vw;width:max-content;text-align:center;color:var(--ink);font-size:13px}
+.royale-exit span{display:flex;gap:5px;align-items:center;justify-content:center}
+.royale-exit small{display:block;margin-top:3px;color:var(--soft);font-size:12px}
+.royale-exit b{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.watch-board{position:relative;pointer-events:none}
+@media(max-height:710px){.royale-watch{height:61px;padding:2px}}

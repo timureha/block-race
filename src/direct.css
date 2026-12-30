@@ -19,5 +19,5 @@ body .online-player .dm-short{color:var(--lime)}
 .dm-window [role=alert]{padding:6px 12px;white-space:normal}
 @media(max-width:400px){body .online-list .online-player:has(.dm-short){gap:4px;padding-inline:4px}body .online-player:has(.dm-short) button.friend-star{width:23px}body .online-player:has(.dm-short) .secondary{padding-inline:6px;font-size:12px}}
 
-body .compact-app .game-nav :is(.play-hub,.quest-link){position:relative;overflow:visible}
+body .compact-app .game-nav :is(.play-hub,.pass-button,.quest-link){position:relative;overflow:visible}
 body .compact-app .game-nav button .nav-count{position:absolute;top:-6px;right:-4px;z-index:3;display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:20px;background:#bc1845;color:white;box-shadow:0 0 0 2px var(--panel);font:800 11px/1 system-ui}
